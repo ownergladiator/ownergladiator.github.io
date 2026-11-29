@@ -20,7 +20,8 @@
     user_drafts.draft_json       the week in progress: the same inputs plus extras and tripName
     a trip (рейс) = the weeks whose tripName is the same after trimming, collapsing spaces and lower-casing
   The maths repeats the Hub's calc(), smWeek() and smCat(): change both sides together.
-  What it owns: tables dg_trips (the owner's goal and bonus levels per trip) and dg_access (dispatcher invitations),
+  What it owns: tables dg_trips (the owner's goal, bonus levels and bonus payout per trip) and dg_access (dispatcher invitations),
+    dg_trips.bonus_status 'open' | 'paid' | 'none', bonus_due (planned payout date), bonus_paid_on + bonus_paid_amount (what was sent);
   functions dg_claim() and dg_my_owners(). It never writes to the Hub's tables.
 -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -141,6 +142,21 @@ main{padding:12px 0 calc(92px + var(--sb))}
 .lgd i.live{background:repeating-linear-gradient(135deg,var(--blu) 0 3px,color-mix(in srgb,var(--blu) 45%,var(--road)) 3px 6px)}
 .bline{margin-top:12px;padding-top:11px;border-top:1px solid var(--line2);display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13.5px}
 .bline b{font-family:var(--fd);font-weight:700;font-size:17px}
+/* bonus payout */
+.pp{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 7px;font-family:var(--fb);letter-spacing:0;white-space:nowrap;line-height:1.35}
+.pp.paid{background:rgba(61,220,151,.14);color:var(--grn)}
+.pp.open{background:rgba(255,181,71,.14);color:var(--amb)}
+.pp.late{background:rgba(255,90,95,.12);color:var(--red)}
+.pp.none{background:var(--card2);color:var(--mut);border:1px solid var(--line)}
+.payc .sec{align-items:center}
+.pdone{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600;color:var(--tx);background:rgba(61,220,151,.09);border:1px solid rgba(61,220,151,.35);border-radius:11px;padding:10px 12px}
+.pdone svg{width:20px;height:20px;color:var(--grn);flex:none}
+.pdone b{font-family:var(--fd);font-weight:800;font-size:18px;color:var(--grn)}
+.btn.ok{background:rgba(61,220,151,.12);border:1px solid rgba(61,220,151,.5);color:var(--grn);font-family:var(--fb);font-weight:700;font-size:14px;height:44px}
+.paybtns{margin-top:12px}
+.paybtns .btn,.btn.paybtns{white-space:nowrap;padding:0 10px;gap:7px}
+.tc .pl{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:12.5px;color:var(--mut)}
+table.t td .pp{display:table;margin:3px 0 0 auto;font-size:10.5px}
 .note{font-size:13px;color:var(--tx2);background:var(--card2);border-left:3px solid var(--blu);border-radius:8px;padding:9px 11px;white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* pace */
@@ -735,6 +751,21 @@ function bonusState(raw, goal, net) {
   });
   return { tiers: ts, got: got, next: next, amount: got ? got.amount : 0, toNext: next && goal > 0 ? next.at - net : null, max: ts.length ? ts[ts.length - 1] : null };
 }
+/* the owner's record of paying the bonus: status, planned date, when and how much was sent.
+   has: the trip can have a payout (a goal row with bonus levels, or a status already set);
+   show: worth showing to the dispatcher (something is set, or the trip is over with a bonus earned) */
+function payState(r, bonus, tripStatus, todayStr) {
+  var st = r && (r.bonus_status === 'paid' || r.bonus_status === 'none') ? r.bonus_status : 'open';
+  var due = r && isISO(r.bonus_due) ? r.bonus_due : '';
+  var on = st === 'paid' && isISO(r.bonus_paid_on) ? r.bonus_paid_on : '';
+  var amt = st === 'paid' && r.bonus_paid_amount != null && r.bonus_paid_amount !== '' ? Math.max(0, num(r.bonus_paid_amount)) : null;
+  var has = !!r && ((bonus && bonus.tiers.length > 0) || st !== 'open' || !!due);
+  return {
+    status: st, due: due, paidOn: on, paidAmt: amt, has: has,
+    days: st === 'open' && due ? daysBetween(todayStr || today(), due) : null,      /* + days left, 0 today, − days past */
+    show: has && (st !== 'open' || !!due || (tripStatus === 'done' && !!bonus && bonus.amount > 0))
+  };
+}
 
 /* ---------- trips (рейсы) ----------
    OwnerGladiator Hub 7.5 marks every week with the name of its trip (tripName); weeks that share
@@ -838,6 +869,7 @@ function buildTrips(ws, rows, todayStr, extras, draft) {
     else if (t.end && todayStr <= t.end && latest) t.status = 'active';
     else t.status = 'done';
     t.bonus = bonusState(t.tiers, t.goal, t.net);
+    t.pay = payState(r, t.bonus, t.status, todayStr);
     t.pace = pace(t, todayStr);
   });
   all.lost = valid.filter(function (r) { return !used[r.id]; });
@@ -918,7 +950,7 @@ function isDupLive(lv, saved) {
 G.DGCalc = {
   num: num, isISO: isISO, iso: iso, parseISO: parseISO, today: today, addDays: addDays, daysBetween: daysBetween, mondayOf: mondayOf,
   calcDraft: calcDraft, week: week, agg: agg, MET: MET, CATS: CATS, catOf: catOf, cleanName: cleanName,
-  normTiers: normTiers, bonusState: bonusState, buildTrips: buildTrips, pace: pace, extrasSum: extrasSum, tripNorm: tripNorm, tripKey: tripKey, weekSpan: weekSpan,
+  normTiers: normTiers, bonusState: bonusState, payState: payState, buildTrips: buildTrips, pace: pace, extrasSum: extrasSum, tripNorm: tripNorm, tripKey: tripKey, weekSpan: weekSpan,
   lanesOf: lanesOf, haulsOf: haulsOf, brokersOf: brokersOf, isDupLive: isDupLive, wStart: wStart, wEnd: wEnd,
   GAP_DAYS: GAP_DAYS
 };
@@ -935,7 +967,7 @@ var CFG = {
   key: 'sb_publishable_Koz8o_b4AjrHqcH1qCxYEA_cJNKn6l3',
   hub: 'https://ownergladiator.github.io/'
 };
-var VER = '1.1';
+var VER = '1.2';
 
 /* ---------------- small helpers ---------------- */
 var Store = { mem: {},
@@ -1056,6 +1088,22 @@ var L = {
   'e.inTrip': ['в рейсе сейчас {n}', '{n} in the trip now'],
   'e.delQ': ['Удалить цель рейса «{n}»? Недели и статистика останутся.', 'Delete the goal of “{n}”? The weeks and stats stay.'], 'e.saveTrip': ['Сохранить цель', 'Save the goal'], 'e.del': ['Удалить цель', 'Delete the goal'],
   'e.weeksIn': ['недель в этих датах: {n}', 'weeks in these dates: {n}'],
+  'b.title': ['Выплата бонуса', 'Bonus payout'],
+  'b.paid': ['Оплачено', 'Paid'], 'b.unpaid': ['Не оплачено', 'Not paid'], 'b.none': ['Без бонуса', 'No bonus'],
+  'b.sent': ['Бонус {a} выслан {d}', 'Bonus of {a} sent on {d}'], 'b.sentAmt': ['Сумма перевода', 'Amount sent'], 'b.sentOn': ['Дата перевода', 'Transfer date'],
+  'b.calc': ['По уровням бонуса выходило', 'The bonus levels gave'], 'b.noneTxt': ['За этот рейс бонус не выплачивается.', 'No bonus is paid for this trip.'],
+  'b.amtNow': ['Бонус по результату сейчас', 'Bonus at the current result'], 'b.amtDone': ['Бонус по результату рейса', 'Bonus for the trip result'], 'b.lvl': ['уровень {p}%', 'level {p}%'],
+  'b.due': ['Дата выплаты', 'Payout date'], 'b.dueNone': ['не назначена', 'not set'], 'b.in': ['через {n}', 'in {n}'], 'b.today': ['сегодня', 'today'], 'b.late': ['прошла {n} назад', '{n} ago'],
+  'b.setDate': ['Дата выплаты', 'Payout date'], 'b.chDate': ['Сменить дату', 'Change date'], 'b.markPaid': ['Оплачено', 'Paid'], 'b.edit': ['Изменить выплату', 'Edit the payout'],
+  'b.stOpen': ['Не оплачено', 'Not paid'], 'b.stPaid': ['Оплачено', 'Paid'], 'b.stNone': ['Без бонуса', 'No bonus'],
+  'b.dueFld': ['Дата выплаты по плану', 'Planned payout date'],
+  'b.dueHint': ['Диспетчер увидит эту дату и статус «Не оплачено». Дату можно назначить заранее, ещё до конца рейса. Пусто — дата не назначена.', 'The dispatcher sees this date and the status “Not paid”. You can set it early, before the trip ends. Empty means no date yet.'],
+  'b.onFld': ['Когда оплачено (дата перевода)', 'When paid (transfer date)'], 'b.amtFld': ['Сколько выслано, $', 'Amount sent, $'],
+  'b.paidHint': ['Диспетчер увидит статус «Оплачено», дату перевода и сумму.', 'The dispatcher sees the status “Paid”, the transfer date and the amount.'],
+  'b.noneHint': ['Диспетчер увидит, что бонуса за этот рейс не будет.', 'The dispatcher sees that there is no bonus for this trip.'],
+  'b.qEnd': ['конец рейса', 'trip end'], 'b.qToday': ['сегодня', 'today'], 'b.qYest': ['вчера', 'yesterday'],
+  'b.needOn': ['Укажите дату перевода', 'Enter the transfer date'], 'b.needAmt': ['Укажите сумму перевода', 'Enter the amount sent'], 'b.badDate': ['Проверьте дату', 'Check the date'],
+  'b.pPaid': ['оплачен {d}', 'paid {d}'], 'b.pDue': ['выплата {d}', 'payout {d}'], 'b.pOpen': ['не оплачен', 'not paid'], 'b.pNone': ['без бонуса', 'no bonus'],
   'x.welcome': ['Пока здесь пусто', 'Nothing here yet'],
   'x.dispHelp': ['Вы диспетчер? Попросите владельца трака прислать ссылку-приглашение (у него в Dispatch Gladiator: «Цели и доступ» → «Пригласить диспетчера») и откройте её. Или вставьте ссылку сюда:', 'Are you a dispatcher? Ask the truck owner for an invitation link (in his Dispatch Gladiator: “Goals & access” → “Invite a dispatcher”) and open it. Or paste the link here:'],
   'x.ownerHelp': ['Вы владелец? Статистика берётся из недель, которые вы сохраняете в OwnerGladiator Hub. Сохраните первую неделю — и здесь появится рейс.', 'Are you an owner? The stats come from the weeks you save in OwnerGladiator Hub. Save your first week and a trip will appear here.'],
@@ -1131,7 +1179,8 @@ var I = {
   globe: ic('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>'), sun: ic('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/>'),
   key: ic('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>'), out: ic('<path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4M10 16l-4-4 4-4M6 12h10"/>'), link: ic('<path d="M14 5h5v5M19 5l-8 8"/><path d="M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4"/>'),
   info: ic('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'), trash: ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'), refresh: ic('<path d="M20 11a8 8 0 10-2.3 6.3"/><path d="M20 4v7h-7"/>'),
-  menu: ic('<path d="M4 7h16M4 12h16M4 17h16"/>')
+  menu: ic('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+  check: ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 2.4), cash: ic('<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>')
 };
 var EMB = {
   b: 'M 256 172 C 326 172 378 220 380 292 C 381 336 377 364 372 390 C 380.8 406 390.4 420 397.2 432 C 385.6 436 372 434 362 428 C 348 446 330 456 306 460 L 302 458 L 265 330 L 256 330 L 247 330 L 210 458 L 206 460 C 182 456 164 446 150 428 C 140 434 126.4 436 114.8 432 C 121.6 420 131.2 406 140 390 C 135 364 131 336 132 292 C 134 220 186 172 256 172 Z M 211.6 170.9 L 163.9 73.2 Q 154.3 53.5 167.2 47.7 A 232 232 0 0 1 344.8 47.7 Q 357.7 53.5 348.1 73.2 L 300.4 170.9 L 295 169 L 289.5 167.4 L 284 166.1 L 278.4 165 L 272.8 164.1 L 267.2 163.5 L 261.6 163.1 L 256 163 L 250.4 163.1 L 244.8 163.5 L 239.2 164.1 L 233.6 165 L 228 166.1 L 222.5 167.4 L 217 169 L 211.6 170.9 Z',
@@ -1500,6 +1549,42 @@ function paceHtml(tr) {
   if (p.weekGoal) h += '<div><span>' + t('p.weekGoal') + '</span><b>' + money(p.weekGoal) + '</b></div>';
   return h + '</div></section>';
 }
+/* ---------------- bonus payout (owner marks it, dispatcher sees it) ---------------- */
+function dY(iso) { return C.isISO(iso) && iso.slice(0, 4) !== C.today().slice(0, 4) ? dS(iso) + ' ' + iso.slice(0, 4) : dS(iso); }
+function usd(v) { return money(v, Math.abs(num(v) % 1) > 0.004 ? 2 : 0); }
+/* long: the status itself (card header); short: status + date for lists */
+function payPill(p, long) {
+  if (p.status === 'paid') return '<span class="pp paid">' + (long ? '✓ ' + t('b.paid') : '✓ ' + t('b.pPaid', { d: dY(p.paidOn) })) + '</span>';
+  if (p.status === 'none') return '<span class="pp none">' + t(long ? 'b.none' : 'b.pNone') + '</span>';
+  var cls = p.days != null && p.days < 0 ? 'late' : 'open';
+  return '<span class="pp ' + cls + '">' + (long ? t('b.unpaid') : p.due ? t('b.pDue', { d: dY(p.due) }) : t('b.pOpen')) + '</span>';
+}
+function dueTxt(p) {
+  if (!p.due) return '<span>' + t('b.dueNone') + '</span>';
+  var d = p.days, s = d > 0 ? t('b.in', { n: pl(d, 'dy') }) : d === 0 ? t('b.today') : t('b.late', { n: pl(-d, 'dy') });
+  return dY(p.due) + ' <small' + (d < 0 ? ' style="color:var(--red)"' : '') + '>' + s + '</small>';
+}
+function payHtml(tr, order) {
+  var p = tr.pay, own = canEdit(), b = tr.bonus;
+  if (!p || !p.has || (!own && !p.show)) return '';
+  var h = '<section class="card pad payc" style="order:' + order + '">' + sec(t('b.title'), payPill(p, true));
+  if (p.status === 'paid') {
+    h += '<div class="pdone">' + I.check + '<span>' + t('b.sent', { a: '<b>' + usd(p.paidAmt) + '</b>', d: '<b>' + dY(p.paidOn) + '</b>' }) + '</span></div>';
+    if (b.tiers.length && Math.abs(b.amount - p.paidAmt) >= 0.5) h += '<div class="facts"><div><span>' + t('b.calc') + '</span><b>' + money(b.amount) + '</b></div></div>';
+  } else if (p.status === 'none') h += '<div class="sub" style="font-size:13.5px">' + t('b.noneTxt') + '</div>';
+  else {
+    var first = ' style="border-top:0;padding-top:0"';
+    h += '<div class="facts" style="margin-top:0">';
+    if (b.tiers.length) h += '<div' + first + '><span>' + t(tr.status === 'done' ? 'b.amtDone' : 'b.amtNow') + '</span><b class="' + (b.amount > 0 ? 'grn' : '') + '">' + money(b.amount) + (b.got ? ' <small>' + t('b.lvl', { p: b.got.pct }) + '</small>' : '') + '</b></div>';
+    h += '<div' + (b.tiers.length ? '' : first) + '><span>' + t('b.due') + '</span><b>' + dueTxt(p) + '</b></div></div>';
+  }
+  if (own) {
+    if (p.status === 'open') h += '<div class="btns paybtns"><button class="btn g" data-act="payOpen" data-id="' + esc(tr.id) + '" data-m="open">' + I.weeks + t(p.due ? 'b.chDate' : 'b.setDate') + '</button>' +
+      '<button class="btn ok" data-act="payOpen" data-id="' + esc(tr.id) + '" data-m="paid">' + I.check + t('b.markPaid') + '</button></div>';
+    else h += '<button class="btn g paybtns" data-act="payOpen" data-id="' + esc(tr.id) + '">' + I.edit + t('b.edit') + '</button>';
+  }
+  return h + '</section>';
+}
 function weekRowsHtml(list, wg) {
   var mob = '<div class="list only-m">' + list.map(function (s) {
     return '<button class="row" data-act="week" data-id="' + esc(s.id) + '"><span class="g"><span class="n">' + weekTitle(s) + (s.live ? '<span class="st live">' + t('st.live') + '</span>' : '') + '</span>' +
@@ -1520,7 +1605,9 @@ function pgTrip() {
   if (!tr) return '<div class="pg">' + h + emptyHtml() + '</div>';
   h += switcherHtml(tr);
   var a = tr.A, wk = tr.weeks.slice().reverse(), wg = tr.pace && tr.pace.weekGoal ? tr.pace.weekGoal : 0;
-  var left = heroHtml(tr), right = paceHtml(tr);
+  /* the payout goes first once it matters (trip over or something set); while the trip runs it sits under the pace */
+  var pf = !!(tr.pay && tr.pay.has && (tr.status === 'done' || tr.pay.status !== 'open' || tr.pay.due));
+  var left = heroHtml(tr), right = (pf ? payHtml(tr, 1) : '') + paceHtml(tr) + (pf ? '' : payHtml(tr, 2));
   if (tr.weeks.length) {
     left += '<section style="order:3">' + kpiHtml(tilesOf(a, tr.weeks.length)) + '</section>';
     left += '<section style="order:4">' + sec(t('w.title')) +
@@ -1541,8 +1628,9 @@ function tripVal(tr, k) { return k === 'net' ? tr.net : C.MET[k].v(tr.A); }
 function tripCard(tr, prev) {
   var a = tr.A, d = prev && prev.A.n && a.n ? a.N / a.n - prev.A.N / prev.A.n : null;
   var h = '<button class="tc' + (tr.id === S.tripId ? ' cur' : '') + '" data-act="tripOpen" data-id="' + esc(tr.id) + '"><div class="h"><div style="min-width:0"><div class="nm">' + esc(tripName(tr)) + stPill(tr) + '</div><div class="dt">' + tripDates(tr) + ' · ' + tripWeeksShort(tr) + '</div></div>' +
-    '<div class="nt' + (tr.net < 0 ? ' red' : '') + '">' + money(tr.net) + '<small>' + (tr.goal > 0 ? Math.max(0, Math.floor(tr.pct + 1e-9)) + '% ' + t('h.ofGoal') + (tr.bonus.amount > 0 ? ' · ' + t('k.bonus').toLowerCase() + ' ' + money(tr.bonus.amount) : '') : t('t.noGoal')) + '</small></div></div>';
+    '<div class="nt' + (tr.net < 0 ? ' red' : '') + '">' + money(tr.net) + '<small>' + (tr.goal > 0 ? Math.max(0, Math.floor(tr.pct + 1e-9)) + '% ' + t('h.ofGoal') + (tr.bonus.amount > 0 && !tr.pay.show ? ' · ' + t('k.bonus').toLowerCase() + ' ' + money(tr.bonus.amount) : '') : t('t.noGoal')) + '</small></div></div>';
   if (tr.goal > 0) h += '<div class="bar"><i style="width:' + clamp(tr.pct, 0, 100).toFixed(1) + '%' + (tr.pct >= 100 ? ';background:var(--grn)' : '') + '"></i></div>';
+  if (tr.pay.show) h += '<div class="pl">' + payPill(tr.pay) + (tr.pay.status === 'none' ? '' : '<span>' + t('k.bonus') + ' <b style="color:var(--tx)">' + usd(tr.pay.status === 'paid' ? tr.pay.paidAmt : tr.bonus.amount) + '</b></span>') + '</div>';
   h += '<div class="ms"><div><span>' + t('k.gross') + '</span><b>' + kusd(a.G) + '</b></div><div><span>' + t('k.grpm') + '</span><b>' + fmt('rate', C.MET.grpm.v(a)) + '</b></div><div><span>' + t('k.nrpm') + '</span><b>' + fmt('rate', C.MET.nrpm.v(a)) + '</b></div><div><span>' + t('k.dhp') + '</span><b>' + fmt('pct0', C.MET.dhp.v(a)) + '</b></div></div>';
   if (d != null) h += '<div class="sub" style="margin-top:8px"><b class="' + (d >= 0 ? 'grn' : 'red') + '">' + (d >= 0 ? '▲ ' : '▼ ') + fmtDelta('usd', d) + '</b> ' + (LANG === 'ru' ? 'чистыми за неделю к прошлому рейсу' : 'net per week vs the previous trip') + '</div>';
   return h + '</button>';
@@ -1559,7 +1647,10 @@ function tripsTable(ts) {
       return '<tr class="tap' + (tr.id === S.tripId ? ' cur' : '') + '" data-act="tripOpen" data-id="' + esc(tr.id) + '"><td>' + esc(tripName(tr)) + stPill(tr) + '<small>' + tripDates(tr) + ' · ' + pl(tr.weeks.length, 'wk') + '</small></td>' +
         '<td class="' + (tr.goal > 0 ? (tr.pct >= 100 ? 'grn' : '') : 'dim') + '">' + (tr.goal > 0 ? Math.max(0, Math.floor(tr.pct + 1e-9)) + '%' : '—') + '</td>' +
         TCOLS.map(function (c) { var K = C.MET[c[1]]; return '<td class="' + (cls[c[1] + '|' + tr.id] || '') + '">' + fmt(K.f, tripVal(tr, c[1])) + '</td>'; }).join('') +
-        '<td class="' + (tr.bonus.amount > 0 ? 'grn' : 'dim') + '">' + (tr.bonus.tiers.length && tr.goal > 0 ? money(tr.bonus.amount) : '—') + '</td></tr>';
+        (function () {
+          var p = tr.pay, paid = p.status === 'paid', v = paid ? p.paidAmt : tr.bonus.amount;
+          return '<td class="' + (v > 0 ? 'grn' : 'dim') + '">' + (paid ? usd(v) : tr.bonus.tiers.length && tr.goal > 0 ? money(v) : '—') + (p.show ? payPill(p) : '') + '</td></tr>';
+        })();
     }).join('') + '</tbody></table></div>' + (ts.length >= 2 ? '<div class="hint" style="margin-top:6px">' + t('t.heat') + '</div>' : '');
 }
 var CMP = ['net', 'gross', 'cost', 'miles', 'loads', 'grpm', 'lrpm', 'nrpm', 'cpm', 'dhp', 'perday', 'perweek', 'margin', 'fuelmi', 'mpg'];
@@ -1769,7 +1860,7 @@ function openSheet(html, kind, wide) {
 }
 function closeSheet(fromPop) {
   if (!SHEET) return;
-  SHEET = null; TE = null; $('#sheet-bg').hidden = true; $('#sheet').innerHTML = ''; document.body.style.overflow = '';
+  SHEET = null; TE = null; PE = null; $('#sheet-bg').hidden = true; $('#sheet').innerHTML = ''; document.body.style.overflow = '';
   if (!fromPop) { try { if (history.state && history.state.sheet) history.back(); } catch (e) { /* ignore */ } }
   if (S.stale) { S.stale = false; render(); }
 }
@@ -1897,6 +1988,71 @@ async function goalDelete(id, question) {
 async function teDel() {
   if (!TE || !TE.id) return;
   if (await goalDelete(TE.id, t('e.delQ', { n: TE.title }))) { closeSheet(); render(); }
+}
+
+/* bonus payout editor (owner only): not paid + planned date / paid + transfer date and amount / no bonus */
+var PE = null;
+function openPay(tr, mode) {
+  if (!canEdit() || !tr || !tr.row || !tr.pay) return;
+  var p = tr.pay;
+  PE = {
+    id: tr.row.id, tripId: tr.id, title: tripName(tr), mode: mode || p.status, due: p.due,
+    on: p.paidOn || C.today(), amt: p.paidAmt != null ? String(p.paidAmt) : tr.bonus.amount > 0 ? String(tr.bonus.amount) : '',
+    base: tr.end || tr.last || ''
+  };
+  renderPay();
+}
+function renderPay() {
+  var tr = find(model().trips, PE.tripId), b = tr ? tr.bonus : null, td = C.today();
+  var h = sheetHd(t('b.title'), esc(PE.title));
+  if (b && b.tiers.length) h += '<div class="facts" style="margin-top:0"><div style="border-top:0;padding-top:0"><span>' + t(tr.status === 'done' ? 'b.amtDone' : 'b.amtNow') + '</span><b class="' + (b.amount > 0 ? 'grn' : '') + '">' + money(b.amount) + (b.got ? ' <small>' + t('b.lvl', { p: b.got.pct }) + '</small>' : '') + '</b></div></div>';
+  h += '<div class="seg" style="grid-template-columns:1fr 1fr 1fr">' + [['open', 'b.stOpen'], ['paid', 'b.stPaid'], ['none', 'b.stNone']].map(function (x) {
+    return '<button class="' + (PE.mode === x[0] ? 'on' : '') + '" data-act="payMode" data-m="' + x[0] + '" aria-pressed="' + (PE.mode === x[0]) + '">' + t(x[1]) + '</button>';
+  }).join('') + '</div>';
+  function quick(f, list) { return '<div class="chips">' + list.map(function (q) { return '<button class="chip" data-act="payQuick" data-f="' + f + '" data-v="' + q[1] + '">' + q[0] + ' · ' + dS(q[1]) + '</button>'; }).join('') + '</div>'; }
+  if (PE.mode === 'open') {
+    /* quick dates count from the trip's end while it is ahead, otherwise from today */
+    var fromEnd = C.isISO(PE.base) && PE.base >= td, base = fromEnd ? PE.base : td;
+    h += '<label class="fld"><span>' + t('b.dueFld') + '</span><input id="pe-due" class="in" type="date" value="' + esc(PE.due) + '"></label>' +
+      quick('pe-due', [[fromEnd ? t('b.qEnd') : t('b.qToday'), base], ['+3 ' + (LANG === 'ru' ? 'дня' : 'days'), C.addDays(base, 3)], ['+7 ' + (LANG === 'ru' ? 'дней' : 'days'), C.addDays(base, 7)]]) +
+      '<div class="hint">' + t('b.dueHint') + '</div>';
+  } else if (PE.mode === 'paid') {
+    h += '<div class="grid2"><label class="fld"><span>' + t('b.onFld') + '</span><input id="pe-on" class="in" type="date" value="' + esc(PE.on) + '"></label>' +
+      '<label class="fld"><span>' + t('b.amtFld') + '</span><input id="pe-amt" class="in money" type="text" inputmode="decimal" autocomplete="off" value="' + esc(PE.amt) + '" placeholder="450"></label></div>' +
+      quick('pe-on', [[t('b.qToday'), td], [t('b.qYest'), C.addDays(td, -1)]]) +
+      '<div class="hint">' + t('b.paidHint') + '</div>';
+  } else h += '<div class="hint">' + t('b.noneHint') + '</div>';
+  h += '<div id="pe-msg" class="msg" role="status"></div><button class="btn" id="pe-save" data-act="paySave">' + t('c.save') + '</button>';
+  openSheet(h, 'pay');
+}
+function paySync() {
+  if (!PE) return;
+  var d = $('#pe-due'), o = $('#pe-on'), a = $('#pe-amt');
+  if (d) PE.due = d.value; if (o) PE.on = o.value; if (a) PE.amt = a.value.trim();
+}
+async function paySave() {
+  paySync();
+  var mm = $('#pe-msg');
+  function bad(m) { mm.textContent = m; mm.className = 'msg err'; }
+  var row = { bonus_status: PE.mode, updated_at: new Date().toISOString() };
+  if (PE.mode === 'open') {
+    if (PE.due && !C.isISO(PE.due)) return bad(t('b.badDate'));
+    row.bonus_due = PE.due || null; row.bonus_paid_on = null; row.bonus_paid_amount = null;
+  } else if (PE.mode === 'paid') {
+    if (!C.isISO(PE.on)) return bad(t('b.needOn'));
+    var a = pnum(PE.amt);
+    if (!(a >= 0) || a > 1000000) return bad(t('b.needAmt'));
+    row.bonus_paid_on = PE.on; row.bonus_paid_amount = Math.round(a * 100) / 100; row.bonus_due = C.isISO(PE.due) ? PE.due : null;
+  } else { row.bonus_due = null; row.bonus_paid_on = null; row.bonus_paid_amount = null; }
+  var btn = $('#pe-save'); if (btn) btn.disabled = true;
+  try {
+    var r = await sb.from('dg_trips').update(row).eq('id', PE.id).select().single();
+    if (r.error) throw r.error;
+    var saved = r.data, i = -1; D.trips.forEach(function (x, k) { if (String(x.id) === String(saved.id)) i = k; });
+    if (i >= 0) D.trips[i] = saved; else D.trips.push(saved);
+    M = null; D.sig = ''; S.tripId = PE.tripId; saveCache(); closeSheet(); render(); toast(t('c.saved'));
+  } catch (e) { bad(t('c.err', { e: isNetErr(e) ? t('auth.net') : String((e && e.message) || e) })); }
+  finally { var b2 = $('#pe-save'); if (b2) b2.disabled = false; }
 }
 
 /* dispatcher access (owner only): one-time invitation links */
@@ -2071,6 +2227,10 @@ var ACT = {
   teTierAdd: function () { teSync(); var last = TE.tiers.length ? pnum(TE.tiers[TE.tiers.length - 1].pct) : 90; TE.tiers.push({ pct: String(isNaN(last) ? 100 : Math.round(last + 10)), amount: '' }); renderTripEdit(); },
   teTierDel: function (el) { teSync(); TE.tiers.splice(+el.dataset.i, 1); renderTripEdit(); },
   teSave: function () { teSave(); }, teDel: function () { teDel(); },
+  payOpen: function (el) { var tr = find(model().trips, el.dataset.id); if (tr) openPay(tr, el.dataset.m); },
+  payMode: function (el) { if (!PE) return; paySync(); PE.mode = el.dataset.m; renderPay(); },
+  payQuick: function (el) { var e = document.getElementById(el.dataset.f); if (e) { e.value = el.dataset.v; paySync(); } },
+  paySave: function () { paySave(); },
   goalDel: async function (el) { var r = find(D.trips, el.dataset.id); if (r && await goalDelete(r.id, t('o.lostQ', { n: r.name || r.trip_key }))) render(); },
   week: function (el) { openWeek(el.dataset.id); },
   wkMetric: function (el) { S.wkMetric = el.dataset.k; Store.set('dg_wkm', S.wkMetric); render(); },
