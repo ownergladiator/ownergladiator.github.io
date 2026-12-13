@@ -207,6 +207,10 @@ nav.nav .dotn{position:absolute;top:4px;right:calc(50% - 18px);min-width:17px;he
 .acts .sp{flex:1}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#22262e;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px;z-index:60;max-width:calc(100vw - 28px)}
 @media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+
+/* ⟳ reload button: spins while the page reloads */
+.iconbtn.spin svg{animation:rlspin .7s linear infinite}
+@keyframes rlspin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -218,7 +222,7 @@ nav.nav .dotn{position:absolute;top:4px;right:calc(50% - 18px);min-width:17px;he
     <div class="brand"><span id="hdr-emb" class="emb"></span><span>Ice<b>Gladiator</b></span></div>
     <div class="hdr-r">
       <span class="sync" id="sync" role="img" aria-label="Синхронизировано"></span>
-      <button class="iconbtn" data-act="refresh" aria-label="Обновить отметки и груз"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#f4f4f2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+      <button class="iconbtn" data-act="reloadPage" aria-label="Обновить страницу" title="Обновить страницу"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#f4f4f2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
       <button class="iconbtn" data-act="menu" aria-label="Меню и аккаунт"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f4f4f2" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
   </header>
@@ -1140,6 +1144,7 @@ async function refreshAll(force){
 const ACT={
   menu:()=>openMenu(),pass:()=>openPass(),signOut:()=>signOut(),add:()=>openAdd(),
   refresh:async()=>{toast('Обновляю…');await refreshAll(true);toast('Готово');},
+  reloadPage:b=>{if(b){b.classList.add('spin');b.disabled=true;}setTimeout(()=>location.reload(),60);},
   hubRefresh:async()=>{await fetchHub();renderLoad();buildRoute();},
   routeRetry:()=>{lastFit='';buildRoute();},
   authMode:b=>{const em=$('#au-email');if(em)authEmail=em.value;authMode=b.dataset.m;renderAuth();},

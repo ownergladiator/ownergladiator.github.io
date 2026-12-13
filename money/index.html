@@ -405,6 +405,10 @@ main{margin-left:220px}
 .sum3 .sr3,.sum3 .sr3:first-child{border-top:0;padding:2px 0}
 }
 
+
+/* ⟳ reload button: spins while the page reloads */
+.ib.spin svg,.side-foot button.spin svg{animation:rlspin .7s linear infinite}
+@keyframes rlspin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -417,6 +421,7 @@ main{margin-left:220px}
   <header class="hdr"><div class="wrap">
     <div class="brand"><svg viewBox="40 40 432 432" aria-hidden="true"><defs><radialGradient id="cgh" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#FFE07A"/><stop offset=".55" stop-color="#FFC400"/><stop offset="1" stop-color="#C98F00"/></radialGradient><clipPath id="cch"><rect x="256" y="0" width="256" height="512"/></clipPath></defs><circle cx="256" cy="256" r="210" fill="url(#cgh)" stroke="#8a5f00" stroke-width="10"/><circle cx="256" cy="256" r="170" fill="none" stroke="#a87400" stroke-width="4"/><circle cx="256" cy="256" r="186" fill="none" stroke="#9a6b00" stroke-width="8.4" stroke-linecap="round" stroke-dasharray="0.01 32.4626"/><g transform="translate(172 132) scale(0.57) translate(-108 -24)"><path fill="#3a2a00" d="M 256 172 C 326 172 378 220 380 292 C 381 336 377 364 372 390 C 380.8 406 390.4 420 397.2 432 C 385.6 436 372 434 362 428 C 348 446 330 456 306 460 L 310 458 L 268 332 L 256 332 L 244 332 L 202 458 L 206 460 C 182 456 164 446 150 428 C 140 434 126.4 436 114.8 432 C 121.6 420 131.2 406 140 390 C 135 364 131 336 132 292 C 134 220 186 172 256 172 Z M 208.1 167.9 L 161.6 76.7 Q 151.6 57.1 164.3 51.1 A 230 230 0 0 1 347.7 51.1 Q 360.4 57.1 350.4 76.7 L 303.9 167.9 L 298.1 165.8 L 292.1 164 L 286.2 162.5 L 280.2 161.2 L 274.2 160.2 L 268.1 159.6 L 262.1 159.1 L 256 159 L 249.9 159.1 L 243.9 159.6 L 237.8 160.2 L 231.8 161.2 L 225.8 162.5 L 219.8 164 L 213.9 165.8 L 208.1 167.9 Z"/><path fill="#2b1f00" clip-path="url(#cch)" d="M 256 172 C 326 172 378 220 380 292 C 381 336 377 364 372 390 C 380.8 406 390.4 420 397.2 432 C 385.6 436 372 434 362 428 C 348 446 330 456 306 460 L 310 458 L 268 332 L 256 332 L 244 332 L 202 458 L 206 460 C 182 456 164 446 150 428 C 140 434 126.4 436 114.8 432 C 121.6 420 131.2 406 140 390 C 135 364 131 336 132 292 C 134 220 186 172 256 172 Z M 208.1 167.9 L 161.6 76.7 Q 151.6 57.1 164.3 51.1 A 230 230 0 0 1 347.7 51.1 Q 360.4 57.1 350.4 76.7 L 303.9 167.9 L 298.1 165.8 L 292.1 164 L 286.2 162.5 L 280.2 161.2 L 274.2 160.2 L 268.1 159.6 L 262.1 159.1 L 256 159 L 249.9 159.1 L 243.9 159.6 L 237.8 160.2 L 231.8 161.2 L 225.8 162.5 L 219.8 164 L 213.9 165.8 L 208.1 167.9 Z"/><path fill="#FFC400" d="M 256 322 L 265 306 L 268 298 L 348 270 Q 360 266 358 280 L 354 300 Q 352 306 344 308 L 275 329 Q 268 331 268 334 L 310 459 L 256 459 L 202 459 L 244 334 Q 244 331 237 329 L 168 308 Q 160 306 158 300 L 154 280 Q 152 266 164 270 L 244 298 L 247 306 L 256 322 Z"/><path fill="#3a2a00" d="M 250.7 362 L 261.3 362 L 262.5 377 L 249.5 377 Z M 248.2 394 L 263.8 394 L 265.6 416 L 246.4 416 Z M 245.1 432 L 266.9 432 L 269 459 L 243 459 Z"/></g></svg><div class="bn">Money<b>Gladiator</b></div></div>
     <button class="sync" id="sync" data-act="syncNow" aria-label=""></button>
+    <button class="ib" id="reload-btn" data-act="reloadPage" aria-label="Обновить страницу" title="Обновить страницу"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
     <button class="ib" id="menu-btn" data-act="menu" aria-label="Меню"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div></header>
   <main><div class="wrap" id="view"></div></main>
@@ -877,7 +882,7 @@ var L = {
   'st.lgPlan': ['план', 'plan'], 'st.lgFact': ['факт', 'actual'], 'st.share': ['доля', 'share'], 'st.inc': ['доход', 'income'], 'st.outL': ['расход', 'spent'],
   'm.title': ['Меню', 'Menu'], 'm.lang': ['Язык', 'Language'], 'm.theme': ['Тема', 'Theme'], 'm.dark': ['Тёмная', 'Dark'], 'm.light': ['Светлая', 'Light'],
   'm.currency': ['Знак валюты', 'Currency sign'], 'm.export': ['Скачать все записи (CSV)', 'Download all records (CSV)'], 'm.backup': ['Резервная копия (JSON)', 'Backup (JSON)'],
-  'm.pass': ['Сменить пароль', 'Change password'], 'm.out': ['Выйти', 'Sign out'], 'm.sync': ['Обновить данные', 'Refresh data'],
+  'm.pass': ['Сменить пароль', 'Change password'], 'm.out': ['Выйти', 'Sign out'], 'm.sync': ['Обновить данные', 'Refresh data'], 'c.reload': ['Обновить страницу', 'Reload page'],
   'm.ver': ['MoneyGladiator {v} · база moneygladiator', 'MoneyGladiator {v} · moneygladiator database'],
   'def.cats': ['Продукты|Еда вне дома|Машина|Дом|Покупки|Здоровье|Связь|Развлечения|Другое', 'Groceries|Eating out|Car|Home|Shopping|Health|Phone & internet|Fun|Other'],
   'def.other': ['Другое', 'Other'], 'def.adjust': ['Сверка остатка', 'Balance correction'],
@@ -1074,6 +1079,16 @@ var flushing = false, retryT = null;
 function isNetErr(e) {
   var m = String((e && (e.message || e.details)) || e || '');
   return !e || !e.code || /fetch|network|load failed|timeout|abort|jwt|token/i.test(m) || e.code === 'PGRST301';
+}
+/* ⟳ button: write the local cache, send what is still queued for the cloud, then reload the page
+   (newest app version + fresh data). The queue is kept on the device, so a slow network cannot lose anything. */
+function reloadPage(el) {
+  if (el) { el.classList.add('spin'); el.disabled = true; }
+  var done = false, fin = function () { if (done) return; done = true; location.reload(); };
+  try { saveCacheNow(); } catch (e) { /* cache is optional */ }
+  setTimeout(fin, 4000);
+  var wait = function () { if (flushing) { setTimeout(wait, 150); return; } Promise.resolve(S.user && S.queue.length ? flush() : 0).then(fin, fin); };
+  wait();
 }
 async function flush() {
   if (flushing || !sb || !S.user || !S.queue.length) { setSync(); return; }
@@ -1736,6 +1751,7 @@ function renderSide() {
     '<button class="btn side-add" data-act="add" title="' + esc(t('nav.add')) + ' — N">' + I.plus + '<span>' + esc(t('nav.add')) + '</span><kbd>N</kbd></button>' +
     '<nav class="side-nav" aria-label="' + esc(t('d.sections')) + '">' + SIDE_NAV.map(function (n) { return '<button data-act="go" data-p="' + n[0] + '">' + I[n[1]] + '<span>' + esc(t(n[2])) + '</span></button>'; }).join('') + '</nav>' +
     '<div class="side-foot"><button data-act="syncNow"><span class="sync" id="sync2"></span><span id="sync2t"></span></button>' +
+    '<button data-act="reloadPage">' + I.refresh + '<span>' + esc(t('c.reload')) + '</span></button>' +
     '<button data-act="menu">' + I.gear + '<span>' + esc(t('d.settings')) + '</span></button>' +
     '<div class="side-user" title="' + esc(em) + '">' + esc(em) + '</div></div>';
 }
@@ -2358,6 +2374,7 @@ var ACT = {
   confirmOk: function () { var f = SHEET && SHEET.ok; closeSheet(); if (f) f(); },
   toastAct: function () { var a = TOASTA; $('#toast').hidden = true; TOASTA = null; if (a && a.fn) a.fn(); },
   menu: function () { openMenu(); },
+  reloadPage: function (el) { reloadPage(el); },
   add: function (el) { openTx(null, el && el.dataset && el.dataset.acc ? { account_id: el.dataset.acc } : null); },
   per: function (el) {
     var p = curP(); if (!p) return;

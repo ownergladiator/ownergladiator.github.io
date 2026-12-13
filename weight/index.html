@@ -213,6 +213,10 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:6px 0}
 .err{color:var(--bad2);font-size:13px;margin-top:8px}
 .toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#22262e;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px;z-index:60;max-width:calc(100vw - 28px)}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+
+/* ⟳ reload button: spins while the page reloads */
+.iconbtn.spin svg{animation:rlspin .7s linear infinite}
+@keyframes rlspin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -226,6 +230,7 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:6px 0}
     </div>
     <div class="hdr-r">
       <span class="sync" id="sync" role="img" aria-label="Сохранено"></span>
+      <button class="iconbtn" data-act="reloadPage" aria-label="Обновить страницу" title="Обновить страницу"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#f4f4f2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
       <button class="iconbtn" data-act="menu" aria-label="Меню и аккаунт">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f4f4f2" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
@@ -424,6 +429,17 @@ async function push(){
     if(!isNet(e)&&!errShown){errShown=true;toast('Не удалось сохранить: '+String(e.message||e));}
     clearTimeout(saveT);saveT=setTimeout(push,isNet(e)?8000:20000);
   }finally{saving=false;}
+}
+/* ⟳ button: let a save in progress finish, send unsaved changes, then reload the page (newest version + cloud data) */
+function reloadPage(b){
+  if(b){b.classList.add('spin');b.disabled=true;}
+  let done=false;const fin=()=>{if(done)return;done=true;location.reload();};
+  setTimeout(fin,4000);
+  (async()=>{
+    try{for(let i=0;i<30&&saving;i++)await new Promise(r=>setTimeout(r,100));
+      if(dirty&&known&&!saving){clearTimeout(saveT);await push();}}catch(e){}
+    fin();
+  })();
 }
 async function loadAll(){
   if(!USER||!sb)return false;
@@ -1052,6 +1068,7 @@ async function signOut(){
   handleSession(null);
 }
 const ACT={
+  reloadPage:b=>reloadPage(b),
   menu:()=>openMenu(),pass:()=>openPass(),signOut:()=>signOut(),
   authMode:b=>{const em=$('#au-email');if(em)authEmail=em.value;authMode=b.dataset.m;renderAuth();},
   authForgot:()=>authForgot()

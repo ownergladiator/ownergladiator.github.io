@@ -468,6 +468,10 @@ section{min-width:0}
 @media (min-width:1000px){.kpi.k3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .lgd.won i:not(.live){background:var(--grn)}
 
+
+/* ⟳ reload button: spins while the page reloads */
+.ib.spin svg,.side-foot button.spin svg{animation:rlspin .7s linear infinite}
+@keyframes rlspin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -479,7 +483,7 @@ section{min-width:0}
   <aside class="side" id="side"></aside>
   <header class="hdr"><div class="wrap">
     <div class="brand"><span id="hdr-emb" style="display:contents"></span><div class="bn">Dispatch<b>Gladiator</b></div></div>
-    <button class="ib rf" data-act="refresh" aria-label="Обновить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 6.3"/><path d="M20 4v7h-7"/></svg><i class="sync" id="sync"></i></button>
+    <button class="ib rf" data-act="reloadPage" aria-label="Обновить страницу" title="Обновить страницу"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 6.3"/><path d="M20 4v7h-7"/></svg><i class="sync" id="sync"></i></button>
     <button class="ib" data-act="go" data-p="more" aria-label="Меню"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div></header>
   <main><div class="wrap" id="view"></div></main>
@@ -1006,7 +1010,7 @@ var L = {
   'nav.trip': ['Рейс', 'Trip'], 'nav.trips': ['Рейсы', 'Trips'], 'nav.weeks': ['Недели', 'Weeks'], 'nav.loads': ['Грузы', 'Loads'], 'nav.more': ['Ещё', 'More'], 'nav.manage': ['Цели и доступ', 'Goals & access'], 'nav.manageS': ['Цели', 'Goals'],
   'c.save': ['Сохранить', 'Save'], 'c.cancel': ['Отмена', 'Cancel'], 'c.delete': ['Удалить', 'Delete'], 'c.edit': ['Изменить', 'Edit'], 'c.close': ['Закрыть', 'Close'], 'c.add': ['Добавить', 'Add'],
   'c.all': ['Показать все {n}', 'Show all {n}'], 'c.less': ['Свернуть', 'Show less'], 'c.saved': ['Сохранено', 'Saved'], 'c.err': ['Не получилось: {e}', 'That did not work: {e}'],
-  'c.offline': ['Нет связи — показаны данные с прошлого раза', 'Offline — showing the data from last time'], 'c.upd': ['Обновлено {t}', 'Updated {t}'], 'c.refresh': ['Обновить данные', 'Refresh data'],
+  'c.offline': ['Нет связи — показаны данные с прошлого раза', 'Offline — showing the data from last time'], 'c.upd': ['Обновлено {t}', 'Updated {t}'], 'c.refresh': ['Обновить данные', 'Refresh data'], 'c.reload': ['Обновить страницу', 'Reload page'],
   'c.copied': ['Скопировано', 'Copied'], 'c.now': ['только что', 'just now'],
   'pl.wk.1': ['неделя', 'week'], 'pl.wk.2': ['недели', 'weeks'], 'pl.wk.5': ['недель', 'weeks'],
   'pl.dy.1': ['день', 'day'], 'pl.dy.2': ['дня', 'days'], 'pl.dy.5': ['дней', 'days'],
@@ -1818,7 +1822,7 @@ function renderChrome() {
   }
   $('#side').innerHTML = '<div class="side-brand">' + emblem('s') + '<div class="bn">' + WORD + '</div></div>' + who +
     '<nav class="side-nav" aria-label="Dispatch Gladiator">' + NAV.map(function (n) { return '<button data-act="go" data-p="' + n[0] + '"' + (S.page === n[0] ? ' class="on" aria-current="page"' : '') + '>' + I[n[0] === 'more' && own ? 'target' : n[1]] + '<span>' + t(n[0] === 'more' && own ? 'nav.manage' : n[2]) + '</span></button>'; }).join('') + '</nav>' +
-    '<div class="side-foot"><button data-act="refresh"><span class="sync" id="sync-d"></span>' + t('c.refresh') + '</button>' +
+    '<div class="side-foot"><button data-act="reloadPage"><span class="sync" id="sync-d"></span>' + t('c.reload') + '</button>' +
     '<button data-act="theme">' + I.sun + t(THEME === 'light' ? 'o.dark' : 'o.light') + '</button><button data-act="lang">' + I.globe + (LANG === 'ru' ? 'English' : 'Русский') + '</button>' +
     '<button data-act="signOut">' + I.out + t('o.out') + '</button><div class="side-user">' + esc(S.user ? S.user.email || '' : '') + '</div></div>';
   setSync();
@@ -2215,11 +2219,18 @@ async function setView(id) {
   await loadAll(true); S.ready = true; S.page = 'trip'; render();
 }
 
+/* ⟳ button: reload the whole page (newest app version + fresh data from the cloud) */
+function reloadPage(el) {
+  if (el) { el.classList.add('spin'); el.disabled = true; }
+  setTimeout(function () { location.reload(); }, 60);
+}
+
 /* ---------------- events ---------------- */
 var ACT = {
   go: function (el) { go(el.dataset.p); },
   close: function () { closeSheet(); },
   refresh: function () { refresh(true); },
+  reloadPage: function (el) { reloadPage(el); },
   tripNav: function (el) { var ts = model().trips, i = ts.indexOf(curTrip()) + (+el.dataset.d); if (ts[i]) { S.tripId = ts[i].id; S.ldAll = S.lanesAll = false; render(); } },
   tripOpen: function (el) { S.tripId = el.dataset.id; go('trip'); window.scrollTo(0, 0); },
   tripEdit: function (el) { var tr = find(model().trips, el.dataset.id); if (tr) openTripEdit(tr); },

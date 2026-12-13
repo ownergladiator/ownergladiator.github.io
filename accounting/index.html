@@ -531,6 +531,10 @@ table.t.p td:first-child{white-space:nowrap}
 @media (max-width:999px){.kpi.k3{gap:6px}.kpi.k3 .k{padding:8px 8px}.kpi.k3 .v{font-size:clamp(15px,4.7vw,21px)}}
 .auth .logo .bn{font-size:clamp(26px,8vw,34px)}
 
+
+/* ⟳ reload button: spins while the page reloads */
+.ib.spin svg,.side-foot button.spin svg{animation:rlspin .7s linear infinite}
+@keyframes rlspin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -542,7 +546,7 @@ table.t.p td:first-child{white-space:nowrap}
   <aside class="side" id="side"></aside>
   <header class="hdr"><div class="wrap">
     <div class="brand"><span id="hdr-emb" style="display:contents"></span><div class="bn">Accounting<b>Gladiator</b></div></div>
-    <button class="ib rf" data-act="refresh" aria-label="Обновить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 6.3"/><path d="M20 4v7h-7"/></svg><i class="sync" id="sync"></i></button>
+    <button class="ib rf" data-act="reloadPage" aria-label="Обновить страницу" title="Обновить страницу"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 6.3"/><path d="M20 4v7h-7"/></svg><i class="sync" id="sync"></i></button>
     <button class="ib up" data-act="pick" aria-label="Загрузить PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg></button>
   </div></header>
   <main><div class="wrap" id="view"></div></main>
@@ -1169,7 +1173,7 @@ var L = {
   'auth.passT': ['Новый пароль', 'New password'], 'auth.passOk': ['Пароль изменён', 'Password changed'], 'auth.passSave': ['Сохранить пароль', 'Save password'],
 
   'nav.home': ['Итоги', 'Summary'], 'nav.st': ['Стейтменты', 'Statements'], 'nav.svc': ['Сервис', 'Service'], 'nav.exp': ['Расходы', 'Expenses'], 'nav.more': ['Ещё', 'More'],
-  'c.close': ['Закрыть', 'Close'], 'c.refresh': ['Обновить', 'Refresh'], 'c.save': ['Сохранить', 'Save'], 'c.cancel': ['Отмена', 'Cancel'], 'c.del': ['Удалить', 'Delete'],
+  'c.close': ['Закрыть', 'Close'], 'c.refresh': ['Обновить', 'Refresh'], 'c.reload': ['Обновить страницу', 'Reload page'], 'c.reloadBusy': ['Документы ещё загружаются. Всё равно обновить страницу?', 'Documents are still being imported. Reload the page anyway?'], 'c.save': ['Сохранить', 'Save'], 'c.cancel': ['Отмена', 'Cancel'], 'c.del': ['Удалить', 'Delete'],
   'c.delSure': ['Нажмите ещё раз — удалить', 'Tap again to delete'], 'c.edit': ['Изменить', 'Edit'], 'c.all': ['Все', 'All'], 'c.pdf': ['Открыть PDF', 'Open PDF'], 'c.file': ['Открыть файл', 'Open file'],
   'c.upload': ['Загрузить PDF', 'Upload PDF'], 'c.addExp': ['Расход', 'Expense'], 'c.addInc': ['Доход', 'Income'], 'c.manual': ['Ввести вручную', 'Enter by hand'],
   'c.saved': ['Сохранено', 'Saved'], 'c.deleted': ['Удалено', 'Deleted'], 'c.err': ['Не получилось: {m}', 'That did not work: {m}'], 'c.offline': ['Нет связи — показаны сохранённые данные', 'Offline — showing saved data'],
@@ -1689,7 +1693,7 @@ function renderChrome() {
   $('#side').innerHTML = '<div class="side-brand">' + emblem('s') + '<div class="bn">' + WORD + '</div></div>' +
     '<button class="btn" data-act="pick" style="height:44px;font-size:17px">' + I.up + t('c.upload') + '</button>' +
     '<nav class="side-nav" aria-label="Accounting Gladiator">' + btns + '</nav>' +
-    '<div class="side-foot"><button data-act="refresh"><span class="sync" id="sync-d"></span>' + t('c.refresh') + '</button>' +
+    '<div class="side-foot"><button data-act="reloadPage"><span class="sync" id="sync-d"></span>' + t('c.reload') + '</button>' +
     '<button data-act="theme">' + I.sun + t(THEME === 'light' ? 'o.dark' : 'o.light') + '</button><button data-act="lang">' + I.globe + (LANG === 'ru' ? 'English' : 'Русский') + '</button>' +
     '<button data-act="signOut">' + I.out + t('o.out') + '</button><div class="side-user">' + esc(S.user ? S.user.email || '' : '') + '</div></div>';
   setSync();
@@ -2203,12 +2207,20 @@ async function refresh(manual) {
   if (manual && S.err) toast(S.err, 3500);
 }
 
+/* ⟳ button: reload the whole page (newest app version + fresh data from the cloud) */
+function reloadPage(el) {
+  if (typeof IMP !== 'undefined' && IMP && (IMP.busy || IMP.saving) && !confirm(t('c.reloadBusy'))) return;
+  if (el) { el.classList.add('spin'); el.disabled = true; }
+  setTimeout(function () { location.reload(); }, 60);
+}
+
 /* ---------------- actions ---------------- */
 var delT = null;
 var ACT = {
   go: function (el) { go(el.dataset.p); },
   close: function () { closeSheet(); },
   refresh: function () { refresh(true); },
+  reloadPage: function (el) { reloadPage(el); },
   pick: function () { var f = $('#file'); f.value = ''; f.click(); },
   add: function (el) { openEdit(null, el.dataset.k); },
   doc: function (el) { openDoc(el.dataset.id); },
