@@ -594,7 +594,7 @@ var CATS = ['fuel', 'comm', 'truck', 'ins', 'eld', 'road', 'maint', 'owner', 'ot
 function calcDraft(d) {
   d = d || {};
   var isD = d.userRole === 'driver', split = d.milesMode === 'split', fuelMode = d.fuelMode === 'log' ? 'log' : 'mpg';
-  var loads = Array.isArray(d.loads) ? d.loads : [], fuel = Array.isArray(d.fuelLogs) ? d.fuelLogs : [], exps = Array.isArray(d.expenses) ? d.expenses : [];
+  var loads = Array.isArray(d.loads) ? d.loads : [], fuel = Array.isArray(d.fuelLogs) ? d.fuelLogs : [], exps = Array.isArray(d.expenses) ? d.expenses : [], incs = Array.isArray(d.incomes) ? d.incomes : [];
   var loaded = 0, dh = 0, gross = 0, first = '', last = '', unpaid = 0, unpaidN = 0, pPay = 0, pMi = 0, pN = 0;
   loads.forEach(function (l) {
     var ps = ptSum(l), g0 = num(l.gross);
@@ -620,8 +620,15 @@ function calcDraft(d) {
     if (!isD && isMaintItem(e.name, e.type)) maint += sub;
     if (sub > 0) list.push({ name: e.name, type: e.type, val: v, calculatedSum: sub });
   });
+  /* the truck's bonuses and extra income (Hub 8.3): same types as expenses, added to net, so they count toward the goal */
+  var bonus = 0, incList = [];
+  incs.forEach(function (e) {
+    var v = num(e.val), sub = 0;
+    if (e.type === 'fixed') sub = v; else if (e.type === 'percent') sub = gross * v / 100; else if (e.type === 'cpm') sub = miles * v / 100; else if (e.type === 'dlr_mile') sub = miles * v;
+    if (sub > 0) { bonus += sub; incList.push({ name: e.name, type: e.type, val: v, calculatedSum: sub }); }
+  });
   var own = fixed + pct + cpmS, drvPct = num(d.driverPct) || 30, drvPay = gross * drvPct / 100;
-  var totalExp = isD ? own : fuelCost + own, net = isD ? (drvPay - own) : (gross - totalExp);
+  var totalExp = isD ? own : fuelCost + own, net = (isD ? (drvPay - own) : (gross - totalExp)) + bonus, rev = gross + bonus;
   var wa = isISO(d.weekFrom) ? d.weekFrom : '', wb = isISO(d.weekTo) ? d.weekTo : '';
   var sd = wa || first || (wb ? addDays(wb, -6) : ''), ed = wb || last || (wa ? addDays(wa, 6) : '');
   return {
@@ -629,14 +636,14 @@ function calcDraft(d) {
     monthYear: monthOf(sd, ed), userRole: isD ? 'driver' : 'owner', driverPct: drvPct, driverGrossPay: drvPay,
     milesMode: split ? 'split' : 'simple', fuelMode: fuelMode, mpg: mpg, dieselPrice: diesel,
     loadedMiles: loaded, deadheadMiles: dh, totalMiles: miles, totalGross: gross, totalExpenses: totalExp, netProfit: net, totalDays: daysUnion(loads, sd, ed),
-    netRpm: miles > 0 ? net / miles : 0, margin: gross > 0 ? net / gross * 100 : 0, cpm: miles > 0 ? totalExp / miles : 0,
+    netRpm: miles > 0 ? net / miles : 0, margin: rev > 0 ? net / rev * 100 : 0, cpm: miles > 0 ? totalExp / miles : 0,
     avgRpm: miles > 0 ? gross / miles : 0, loadedRpm: loaded > 0 ? gross / loaded : 0, fuelCost: fuelCost,
     partialPay: pPay, partialMiles: pMi, partialCount: pN,
-    fixedExpenses: fixed, percentExpenses: pct, cpmExpenses: cpmS, maintSaved: maint, expensesList: list,
+    fixedExpenses: fixed, percentExpenses: pct, cpmExpenses: cpmS, maintSaved: maint, expensesList: list, bonusTotal: bonus, incomeList: incList,
     unpaidAmount: unpaid, unpaidCount: unpaidN,
     fuelLogs: fuel,
     loads: loads.map(function (l) { var o = {}; Object.keys(l).forEach(function (k) { o[k] = l[k]; }); o.deadhead = split ? num(l.deadhead) : 0; return o; }),
-    hasContent: gross > 0 || miles > 0 || dUsd + defUsd > 0
+    hasContent: gross > 0 || miles > 0 || dUsd + defUsd > 0 || bonus > 0
   };
 }
 
@@ -644,7 +651,7 @@ function calcDraft(d) {
 function wEnd(w) { return String(w.endDate || w.weekEndDate || ''); }
 function wStart(w) { return String(w.startDate || w.endDate || w.weekEndDate || ''); }
 function week(w, live) {
-  var G = num(w.totalGross), N0 = num(w.netProfit), M = num(w.totalMiles), DH = num(w.deadheadMiles), isD = w.userRole === 'driver';
+  var G = num(w.totalGross), N0 = num(w.netProfit), M = num(w.totalMiles), DH = num(w.deadheadMiles), isD = w.userRole === 'driver', B = Math.max(0, num(w.bonusTotal));
   var LD = (w.loadedMiles !== undefined && w.loadedMiles !== null) ? num(w.loadedMiles) : Math.max(0, M - DH);
   var cat = {}, oth = {}, items = [], carry = 0, sum = 0;
   function add(c, v, nm) { v = num(v); if (!v) return; cat[c] = (cat[c] || 0) + v; sum += v; if (c === 'other') { var k = nm || '?'; oth[k] = (oth[k] || 0) + v; } }
@@ -661,7 +668,8 @@ function week(w, live) {
     add(catOf(nm, e.type), v, cleanName(nm));
   });
   else { add('other', w.fixedExpenses, ''); add('comm', w.percentExpenses); add('maint', w.cpmExpenses); }
-  var N = N0 + carry, C = G - N, res = C - sum;
+  /* the Hub's net already holds the week's bonuses: they are income, not a smaller cost */
+  var N = N0 + carry, C = G + B - N, res = C - sum;
   if (Math.abs(res) > 0.5) add('other', res, '');
   var gal = 0, dz = 0, fills = 0, stops = [];
   if (w.fuelMode !== 'mpg') (Array.isArray(w.fuelLogs) ? w.fuelLogs : []).forEach(function (f) {
@@ -694,14 +702,15 @@ function week(w, live) {
   var o = {
     w: w, id: String(live ? 'live' : w.db_id), live: !!live, label: String(w.weekLabel || ''), tripName: tripNorm(w.tripName), tripKey: tripKey(w.tripName), start: s, end: e,
     mid: isISO(s) && isISO(e) ? addDays(s, Math.floor(daysBetween(s, e) / 2)) : (isISO(e) ? e : s),
-    isD: isD, n: 1, G: G, N: N, C: C, M: M, LD: LD, DH: DH, D: weekDays(w), carry: carry, cat: cat, oth: oth, items: items,
+    isD: isD, n: 1, G: G, B: B, N: N, C: C, M: M, LD: LD, DH: DH, D: weekDays(w), carry: carry, cat: cat, oth: oth, items: items,
     gal: gal, galMi: gal > 0 ? M : 0, dz: dz, fills: fills, stops: stops,
-    nL: nL, tonuN: tonuN, tonuG: tonuG, unp: unp, unpN: unpN, lanes: lanes, loads: loads
+    nL: nL, tonuN: tonuN, tonuG: tonuG, unp: unp, unpN: unpN, lanes: lanes, loads: loads,
+    incs: (Array.isArray(w.incomeList) ? w.incomeList : []).filter(function (x) { return x && num(x.calculatedSum) > 0; }).map(function (x) { return { name: String(x.name || '').trim(), type: x.type, val: num(x.val), sum: num(x.calculatedSum) }; })
   };
   loads.forEach(function (l) { l.wk = o; });
   return o;
 }
-var SUMK = ['G', 'N', 'C', 'M', 'LD', 'DH', 'D', 'carry', 'gal', 'galMi', 'dz', 'fills', 'nL', 'tonuN', 'tonuG', 'unp', 'unpN'];
+var SUMK = ['G', 'B', 'N', 'C', 'M', 'LD', 'DH', 'D', 'carry', 'gal', 'galMi', 'dz', 'fills', 'nL', 'tonuN', 'tonuG', 'unp', 'unpN'];
 function agg(ws) {
   var a = { n: ws.length, cat: {}, oth: {}, stops: [], lanes: [], loads: [] };
   SUMK.forEach(function (k) { a[k] = 0; });
@@ -727,7 +736,7 @@ var MET = {
   cpm: { v: function (a) { return a.M > 0 ? a.C / a.M : null; }, hi: 0, f: 'rate' },
   dhp: { v: function (a) { return a.M > 0 ? a.DH / a.M * 100 : null; }, hi: 0, f: 'pct1' },
   perday: { v: function (a) { return a.D > 0 ? a.N / a.D : null; }, hi: 1, f: 'usd' },
-  margin: { v: function (a) { return a.G > 0 ? a.N / a.G * 100 : null; }, hi: 1, f: 'pct0' },
+  margin: { v: function (a) { var r = a.G + (a.B || 0); return r > 0 ? a.N / r * 100 : null; }, hi: 1, f: 'pct0' },
   perweek: { v: function (a) { return a.n > 0 ? a.N / a.n : null; }, hi: 1, f: 'usd' },
   fuelmi: { v: function (a) { return a.M > 0 && (a.cat.fuel || 0) > 0 ? a.cat.fuel / a.M : null; }, hi: 0, f: 'rate' },
   ppg: { v: function (a) { return a.gal > 0 ? a.dz / a.gal : null; }, hi: 0, f: 'rate' },
@@ -971,7 +980,7 @@ var CFG = {
   key: 'sb_publishable_Koz8o_b4AjrHqcH1qCxYEA_cJNKn6l3',
   hub: 'https://ownergladiator.github.io/'
 };
-var VER = '1.2';
+var VER = '1.3';
 
 /* ---------------- small helpers ---------------- */
 var Store = { mem: {},
@@ -1027,7 +1036,8 @@ var L = {
   'h.lgClosed': ['закрытые недели', 'saved weeks'], 'h.lgLive': ['текущая неделя — ещё идёт, сумма изменится', 'current week — still running, the amount will change'],
   'h.bonusNow': ['Бонус диспетчера сейчас', 'Dispatcher bonus so far'], 'h.bonusNowD': ['Ваш бонус сейчас', 'Your bonus so far'], 'h.bonusNext': ['До бонуса {b} осталось', 'To the {b} bonus'], 'h.bonusMax': ['Максимальный бонус взят', 'Top bonus reached'],
   'h.extras': ['Доп. расходы владельца за рейс: {a}', 'Owner’s extra costs for the trip: {a}'], 'h.extrasIn': ['вычтены из результата', 'subtracted from the result'], 'h.extrasOut': ['в цель не входят', 'not counted in the goal'],
-  'h.unpaid': ['Ждёт оплаты', 'Awaiting payment'], 'h.note': ['Заметка владельца', 'Owner’s note'],
+  'h.unpaid': ['Ждёт оплаты', 'Awaiting payment'], 'h.bonus': ['Бонусы и доп. доходы трака за рейс: {a}', 'The truck’s bonuses and extra income for the trip: {a}'], 'h.bonusIn': ['входят в результат', 'counted in the result'],
+  's.bonus': ['бонусы {a}', 'bonuses {a}'], 'w.inc': ['Бонусы и доп. доходы', 'Bonuses and extra income'], 'm.of100b': ['Из каждых $100 дохода (gross + бонусы) чистыми остаётся {a}', 'Out of every $100 of income (gross + bonuses), {a} stays as net'], 'h.note': ['Заметка владельца', 'Owner’s note'],
   'h.weeksNone': ['В этом рейсе пока нет недель', 'No weeks in this trip yet'],
   'p.title': ['Темп', 'Pace'], 'p.time': ['Время', 'Time'], 'p.money': ['Деньги', 'Money'], 'p.day': ['день {d} из {n}', 'day {d} of {n}'],
   'p.ahead': ['Идёте с опережением графика на {a}', 'Ahead of an even schedule by {a}'], 'p.behind': ['Отставание от ровного графика: {a}', 'Behind an even schedule by {a}'], 'p.even': ['Точно по графику', 'Right on schedule'],
@@ -1455,10 +1465,10 @@ function kpiHtml(list, cls) {
 function tilesOf(a, weeksN) {
   var G = C.MET;
   return [
-    { l: t('k.gross'), v: money(a.G), s: pl(a.nL, 'ld') },
+    { l: t('k.gross'), v: money(a.G), s: pl(a.nL, 'ld') + (a.B > 0 ? ' · ' + t('s.bonus', { a: '+' + money(a.B) }) : '') },
     { l: t('k.cost'), v: money(a.C), s: a.M > 0 ? t('s.cpm', { a: rate(a.C / a.M) }) : '' },
     { l: t('k.grpm'), v: fmt('rate', G.grpm.v(a)), s: a.LD > 0 ? t('s.lrpm', { a: rate(a.G / a.LD) }) : '' },
-    { l: t('k.nrpm'), v: fmt('rate', G.nrpm.v(a)), s: a.G > 0 ? t('s.margin', { p: Math.round(a.N / a.G * 100) }) : '', c: a.N < 0 ? 'red' : '' },
+    { l: t('k.nrpm'), v: fmt('rate', G.nrpm.v(a)), s: G.margin.v(a) != null ? t('s.margin', { p: Math.round(G.margin.v(a)) }) : '', c: a.N < 0 ? 'red' : '' },
     { l: t('k.miles'), v: int(a.M), s: t('s.ld', { a: int(a.LD), b: int(a.DH) }) },
     { l: t('k.dh'), v: fmt('pct1', G.dhp.v(a)), s: t('s.dh', { a: int(a.DH), b: int(a.M) }) },
     { l: t('k.perday'), v: fmt('usd', G.perday.v(a)), s: t('s.days', { n: pl(a.D, 'dy') }) },
@@ -1467,14 +1477,15 @@ function tilesOf(a, weeksN) {
 }
 function moneyHtml(a) {
   var cats = C.CATS.map(function (k) { return { k: k, v: a.cat[k] || 0 }; }).filter(function (x) { return Math.abs(x.v) >= 0.5; }).sort(function (x, y) { return y.v - x.v; });
-  if (!cats.length && !(a.G > 0)) return '';
-  var segs = (a.N > 0 && a.G > 0 ? [{ k: 'net', v: a.N }] : []).concat(cats.filter(function (x) { return x.v > 0; }));
+  var R = a.G + (a.B || 0);      /* income: gross plus the truck's bonuses */
+  if (!cats.length && !(R > 0)) return '';
+  var segs = (a.N > 0 && R > 0 ? [{ k: 'net', v: a.N }] : []).concat(cats.filter(function (x) { return x.v > 0; }));
   var h = '<div class="stk" role="img" aria-label="' + t('m.title') + '">' + segs.map(function (x) { return '<i style="flex:' + x.v.toFixed(2) + ';background:' + CAT_C[x.k] + '" title="' + t('cat.' + x.k) + '"></i>'; }).join('') + '</div>';
-  if (a.G > 0 && a.N > 0) h += '<div class="sub" style="margin-top:7px">' + t('m.of100', { a: '<b class="acc">$' + Math.round(a.N / a.G * 100) + '</b>' }) + '</div>';
+  if (R > 0 && a.N > 0) h += '<div class="sub" style="margin-top:7px">' + t(a.B > 0 ? 'm.of100b' : 'm.of100', { a: '<b class="acc">$' + Math.round(a.N / R * 100) + '</b>' }) + '</div>';
   else if (a.N < 0) h += '<div class="sub red" style="margin-top:7px">' + t('m.neg', { a: money(-a.N) }) + '</div>';
   var rows = (a.N > 0 ? [{ k: 'net', v: a.N }] : []).concat(cats);
   h += '<div class="cats">' + rows.map(function (x) {
-    return '<div class="c"><span class="nm"><i style="background:' + CAT_C[x.k] + '"></i><span>' + t('cat.' + x.k) + '</span></span><b' + (x.k === 'net' ? ' class="acc"' : '') + '>' + money(x.v) + '</b><em>' + (a.G > 0 ? (x.v > 0 && x.v / a.G < 0.005 ? '<1%' : Math.round(Math.max(0, x.v) / a.G * 100) + '%') : '') + '</em></div>';
+    return '<div class="c"><span class="nm"><i style="background:' + CAT_C[x.k] + '"></i><span>' + t('cat.' + x.k) + '</span></span><b' + (x.k === 'net' ? ' class="acc"' : '') + '>' + money(x.v) + '</b><em>' + (R > 0 ? (x.v > 0 && x.v / R < 0.005 ? '<1%' : Math.round(Math.max(0, x.v) / R * 100) + '%') : '') + '</em></div>';
   }).join('') + '</div>';
   return h;
 }
@@ -1518,7 +1529,8 @@ function heroHtml(tr) {
     }
   }
   if (tr.X > 0) h += '<div class="sub" style="margin-top:10px">' + t('h.extras', { a: '−' + money(tr.X) }) + ' (' + t(tr.includeExtras ? 'h.extrasIn' : 'h.extrasOut') + ')</div>';
-  if (tr.A.unp > 0) h += '<div class="sub" style="margin-top:' + (tr.X > 0 ? 3 : 10) + 'px">' + t('h.unpaid') + ': <b class="acc">' + money(tr.A.unp) + '</b> · ' + pl(tr.A.unpN, 'ld') + '</div>';
+  if (tr.A.B > 0) h += '<div class="sub" style="margin-top:' + (tr.X > 0 ? 3 : 10) + 'px">' + t('h.bonus', { a: '<b class="grn">+' + money(tr.A.B) + '</b>' }) + ' (' + t('h.bonusIn') + ')</div>';
+  if (tr.A.unp > 0) h += '<div class="sub" style="margin-top:' + (tr.X > 0 || tr.A.B > 0 ? 3 : 10) + 'px">' + t('h.unpaid') + ': <b class="acc">' + money(tr.A.unp) + '</b> · ' + pl(tr.A.unpN, 'ld') + '</div>';
   h += '</section>';
   if (!hasGoal) {
     var hubBtn = '<br><a class="btn sm o" href="' + CFG.hub + '">' + I.link + t('o.hub') + '</a>';
@@ -1876,8 +1888,8 @@ function openWeek(id) {
   var G = C.MET, h = sheetHd(weekTitle(s) + (s.live ? '<span class="st live">' + t('st.live') + '</span>' : ''), [s.label ? esc(s.label) : '', s.trip ? esc(tripName(s.trip)) : t('w.noTrip')].filter(Boolean).join(' · '));
   if (s.live) h += '<div class="alert b">' + I.info + '<div class="g">' + t('w.liveNote') + (D.draftAt ? ' ' + t('w.liveAt', { t: dT(D.draftAt) }) : '') + '</div></div>';
   h += kpiHtml([
-    { l: t('k.gross'), v: money(s.G), s: pl(s.nL, 'ld') },
-    { l: t('k.net'), v: money(s.N), s: s.G > 0 ? t('s.margin', { p: Math.round(s.N / s.G * 100) }) : '', c: s.N < 0 ? 'red' : 'acc', hl: true },
+    { l: t('k.gross'), v: money(s.G), s: pl(s.nL, 'ld') + (s.B > 0 ? ' · ' + t('s.bonus', { a: '+' + money(s.B) }) : '') },
+    { l: t('k.net'), v: money(s.N), s: G.margin.v(s) != null ? t('s.margin', { p: Math.round(G.margin.v(s)) }) : '', c: s.N < 0 ? 'red' : 'acc', hl: true },
     { l: t('k.miles'), v: int(s.M), s: t('s.ld', { a: int(s.LD), b: int(s.DH) }) },
     { l: t('k.grpm'), v: fmt('rate', G.grpm.v(s)), s: s.LD > 0 ? t('s.lrpm', { a: rate(s.G / s.LD) }) : '' },
     { l: t('k.nrpm'), v: fmt('rate', G.nrpm.v(s)), s: t('k.cpm') + ' ' + fmt('rate', G.cpm.v(s)) },
@@ -1889,6 +1901,13 @@ function openWeek(id) {
       var nm = x.k === 'fuel' ? t('w.fuelItem') : x.k === 'owner' ? t('w.ownerItem') : x.name || '—';
       var tp = x.type === 'cpm' ? x.val + ' ¢/mi' : x.type === 'dlr_mile' ? '$' + x.val + '/mi' : '';
       return '<div class="row"><span class="g"><span class="n">' + esc(nm) + '</span><span class="s">' + (tp ? tp + ' · ' : '') + (s.G > 0 ? (x.sum / s.G * 100).toFixed(1) + '% ' + t('w.ofGross') : '') + (s.M > 0 ? ' · ' + rate(x.sum / s.M) + '/mi' : '') + '</span></span><span class="v">' + money(x.sum, 2) + '</span></div>';
+    }).join('') + '</div>';
+  }
+  if (s.B > 0) {
+    var inc = s.incs.length ? s.incs : [{ name: t('w.inc'), type: '', val: 0, sum: s.B }];
+    h += '<h4>' + t('w.inc') + ' · <span class="grn">+' + money(s.B) + '</span></h4><div class="list">' + inc.map(function (x) {
+      var tp = x.type === 'cpm' ? x.val + ' ¢/mi' : x.type === 'dlr_mile' ? '$' + x.val + '/mi' : x.type === 'percent' ? x.val + '% ' + t('w.ofGross') : '';
+      return '<div class="row"><span class="g"><span class="n">' + esc(x.name || '—') + '</span><span class="s">' + tp + '</span></span><span class="v grn">+' + money(x.sum, 2) + '</span></div>';
     }).join('') + '</div>';
   }
   if (s.loads.length) h += '<h4>' + t('w.loads') + '</h4><div class="list">' + s.loads.map(loadHtml).join('') + '</div>';
