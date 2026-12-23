@@ -70,7 +70,7 @@ async function render(u, c) {
     if (!e) W.push(!o.gross ? 'Напиши ставку, и я посчитаю, стоит ли брать. Например: «ставка 2000».' : 'Не смог посчитать мили: уточни, откуда и куда.');
     else {
       head = { g: '🟢 <b>Стоит брать</b>', y: '🟡 <b>Средний груз</b>', r: '🔴 <b>Невыгодно</b>' }[e.cls];
-      W.push('', `Чистыми <b>${usd(Math.round(e.net))}</b> · $${e.nrpm.toFixed(2)}/mi · ${usd(Math.round(e.day))} в день (${pl(e.days, 'день', 'дня', 'дней')})`);
+      W.push('', `Чистыми <b>${usd(Math.round(e.net))}</b> · ${usd(e.nrpm, 2)}/mi · ${usd(Math.round(e.day))} в день (${pl(e.days, 'день', 'дня', 'дней')})`);
       W.push(`Это после ${e.pct.toFixed(0)}% компании, топлива и твоих расходов ($${e.cpm.toFixed(2)}/mi)`);
       W.push(`Твоё среднее: $${e.target.toFixed(2)}/mi${e.avgDay > 0 ? ' и ' + usd(Math.round(e.avgDay)) + ' в день' : ''}`);
       if (e.minG > e.gross * 1.01) W.push(`💬 Чтобы вышло не хуже среднего, проси от <b>${usd(Math.ceil(e.minG / 25) * 25)}</b>`);

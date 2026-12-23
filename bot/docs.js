@@ -57,6 +57,12 @@ export async function pdfItems(bytes) {
   const { getResolvedPDFJS } = await import('npm:unpdf@3.1.0');
   return await AG.itemsFromPdf(await getResolvedPDFJS(), bytes.slice());
 }
+/* the type by the block that is really filled in, when the reader names it loosely ("receipt", "invoice") */
+const TYPES = ['rate_confirmation', 'load_offer', 'carrier_statement', 'repair_invoice', 'fuel_receipt', 'purchase_receipt', 'bol', 'pod', 'scale_ticket', 'other'];
+function docType(a) {
+  const t = String(a.doc_type || ''), has = { rate_confirmation: a.load, load_offer: a.load, carrier_statement: a.statement, repair_invoice: a.invoice, fuel_receipt: a.fuel?.length || a.receipt, purchase_receipt: a.receipt }; if (TYPES.includes(t) && (!(t in has) || has[t]) && t !== 'other') return t;
+  if (a.fuel?.length) return 'fuel_receipt'; if (a.invoice?.total) return 'repair_invoice'; if (a.statement?.net || a.statement?.gross) return 'carrier_statement'; if (a.load?.stops?.length) return /offer/.test(t) ? 'load_offer' : /rate|conf|tender/.test(t) ? 'rate_confirmation' : 'load_offer'; if (a.receipt?.total) return 'purchase_receipt'; return TYPES.includes(t) ? t : 'other';
+}
 /* parts: [{bytes, mime, name}], text: message text. Returns {kind, ...} */
 export async function readDoc(uid, { parts = [], text = '', today }) {
   let pdfText = '', pages = 0;
@@ -79,7 +85,7 @@ export async function readDoc(uid, { parts = [], text = '', today }) {
   const j = await claude({ model: M_READ, max_tokens: 6000, system: SYSTEM, tools: [TOOL], tool_choice: { type: 'tool', name: 'save_document' }, messages: [{ role: 'user', content }] });
   const a = (j.content || []).find((x) => x.type === 'tool_use')?.input; if (!a) throw new Error('ai empty');
   if (ctx().dry) await ins('tg_out', { run: ctx().dry, method: 'ai', payload: { a, stop: j.stop_reason, usage: j.usage } });
-  const un = Array.isArray(a.unsure) ? a.unsure.map(String) : [], T = a.doc_type;
+  const un = Array.isArray(a.unsure) ? a.unsure.map(String) : [], T = docType(a);
   if ((T === 'rate_confirmation' || T === 'load_offer') && a.load) { const o = toLoad(a.load, un, today, pdfText || text); return { kind: T === 'load_offer' ? 'offer' : 'load', o }; }
   if (T === 'carrier_statement' && a.statement) return { kind: 'statement', st: toStatement(a.statement) };
   if (T === 'repair_invoice' && a.invoice) return { kind: 'invoice', inv: toInvoice(a.invoice, today) };

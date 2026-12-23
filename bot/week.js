@@ -3,7 +3,7 @@ import * as H from './hub.js';
 import { sel, one, upd, ins, esc } from './env.js';
 import { place, miles, localDT } from './geo.js';
 const { num, isISO, addDaysISO, daysBetween } = H;
-export const usd = (v, d) => { const n = num(v), k = d ?? (Math.abs(n - Math.round(n)) > 0.004 ? 2 : 0); return (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: k, maximumFractionDigits: k }); };
+export const usd = (v, d) => { let n = num(v); const k = d ?? (Math.abs(n - Math.round(n)) > 0.004 ? 2 : 0); if (Math.abs(n) < 0.5 / 10 ** k) n = 0; return (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: k, maximumFractionDigits: k }); };
 export const n0 = (v) => Math.round(num(v)).toLocaleString('en-US');
 export const dm = (iso) => { const p = String(iso || '').slice(0, 10).split('-'); return p.length === 3 ? p[2] + '.' + p[1] : '—'; };
 export const pl = (n, a, b, c) => { const x = Math.abs(n) % 100, y = x % 10; return n + ' ' + (y === 1 && x !== 11 ? a : y >= 2 && y <= 4 && (x < 12 || x > 14) ? b : c); };

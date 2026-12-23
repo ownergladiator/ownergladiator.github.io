@@ -33,7 +33,7 @@ const setView = (u) => ({ text: '⚙️ <b>Настройки</b>\nНажми, �
 async function week(u) {
   const { d } = await getDraft(u.uid), w = calcWeek(d), L = real(d), T = [`📊 <b>Неделя ${weekName(d)}</b>${d.tripName ? ' · ' + esc(d.tripName) : ''}`];
   if (!L.length && !d.fuelLogs.length) T.push('Пока пусто. Скинь rate con, и я внесу груз.');
-  else { T.push(`Gross <b>${usd(w.totalGross)}</b> · ${pl(L.length, 'груз', 'груза', 'грузов')}`, `${n0(w.totalMiles)} mi, порожних ${n0(w.deadheadMiles)}`, `Топливо ${usd(Math.round(w.fuelCost))}, остальные расходы ${usd(Math.round(w.totalExpenses - w.fuelCost))}`); if (num(w.bonusTotal)) T.push(`Бонусы ${usd(w.bonusTotal)}`); T.push(`Чистыми <b>${usd(Math.round(w.netProfit))}</b>${w.totalMiles ? ` · $${(w.netProfit / w.totalMiles).toFixed(2)}/mi` : ''}`); }
+  else { T.push(`Gross <b>${usd(w.totalGross)}</b> · ${pl(L.length, 'груз', 'груза', 'грузов')}`, `${n0(w.totalMiles)} mi, порожних ${n0(w.deadheadMiles)}`, `Топливо ${usd(Math.round(w.fuelCost))}, остальные расходы ${usd(Math.round(w.totalExpenses - w.fuelCost))}`); if (num(w.bonusTotal)) T.push(`Бонусы ${usd(w.bonusTotal)}`); T.push(`Чистыми <b>${usd(Math.round(w.netProfit))}</b>${w.totalMiles ? ` · ${usd(w.netProfit / w.totalMiles, 2)}/mi` : ''}`); }
   const wait = await sel('tg_cards', { user_id: u.uid, status: 'wait', select: 'id' }); if (wait.length) T.push(`⏳ Отложено до новой недели: ${wait.length}`); return say(u.chat, T.join('\n'), KB);
 }
 async function loads(u) {

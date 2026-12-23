@@ -85,6 +85,7 @@ export async function chat(u, text, src = '') {
     const j = await claude({ model: M_CHAT, max_tokens: 3000, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], tools: TOOLS, messages: msgs }); out = (j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n').trim(); const calls = (j.content || []).filter((c) => c.type === 'tool_use'); if (!calls.length) break;
     msgs.push({ role: 'assistant', content: j.content }); const res = []; for (const c of calls) { let r; try { r = await run(u, c.name, c.input || {}, st); } catch (e) { console.error('tool', c.name, e?.message); r = { error: 'Инструмент не сработал' }; } res.push({ type: 'tool_result', tool_use_id: c.id, content: JSON.stringify(r).slice(0, 24000) }); } msgs.push({ role: 'user', content: res }); typing(u.chat);
   }
-  if (out && !(st.shown && out.length < 3)) await say(u.chat, fmt(out)); else if (!st.shown) await say(u.chat, 'Не понял, что сделать. Скажи по-другому или нажми /help.');
+  /* the card speaks for itself: a short "here is the card" is not worth a message */
+  if (out && !(st.shown && out.length < 160 && !out.includes('?'))) await say(u.chat, fmt(out)); else if (!st.shown) await say(u.chat, 'Не понял, что сделать. Скажи по-другому или нажми /help.');
   await ins('tg_chat', { tg_id: u.tg, role: 'user', content: now.slice(0, 3000) }); await ins('tg_chat', { tg_id: u.tg, role: 'assistant', content: (out || '(показал карточку)').slice(0, 3000) });
 }
