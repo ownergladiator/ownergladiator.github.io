@@ -469,6 +469,29 @@ section{min-width:0}
 .lgd.won i:not(.live){background:var(--grn)}
 
 
+/* directions map, load check, updates */
+.ldtabs{grid-template-columns:auto auto auto;max-width:560px}
+.msc{padding:8px 8px 10px;overflow:hidden}
+.msm{aspect-ratio:1.55;width:100%}.msm svg{display:block;width:100%;height:100%}
+.ms-s{fill:var(--card2);stroke:var(--card);stroke-width:7;stroke-linejoin:round}
+.ms-s.hi,.ms-lg i.hi{fill:var(--grn);background:var(--grn)}.ms-s.mid,.ms-lg i.mid{fill:var(--acc);background:var(--acc)}.ms-s.lo,.ms-lg i.lo{fill:var(--red);background:var(--red)}
+.ms-s.few{fill-opacity:.42}.ms-lg i.few{background:var(--dim);opacity:.5}
+.ms-s.sel{stroke:var(--tx);stroke-width:14;paint-order:stroke}
+[data-theme=light] .ms-s{fill:var(--bg2)}[data-theme=light] .ms-s.hi{fill:var(--grn)}[data-theme=light] .ms-s.mid{fill:var(--acc)}[data-theme=light] .ms-s.lo{fill:var(--red)}
+.ms-l text{font-family:var(--fd);font-weight:800;font-size:100px;text-anchor:middle;fill:#fff;stroke:#0d0f12;stroke-width:16px;paint-order:stroke;stroke-linejoin:round;pointer-events:none}
+.ms-lg{padding:0 6px}
+.lane .r{text-align:right}.lane .df{display:block;font-family:var(--fb);font-weight:600;font-size:11.5px;color:var(--mut)}
+button.lane{width:100%;border-left:0;border-right:0;border-bottom:0;background:none;color:var(--tx);text-align:left}
+button.lane:active{background:var(--card2)}
+.lane.pr2{grid-template-columns:minmax(0,1fr) auto;padding:7px 12px}
+.ckf{display:flex;flex-direction:column;gap:10px}
+.vd{border-width:1.5px}.vd.good{border-color:var(--grn)}.vd.bad{border-color:var(--red)}.vd.ok{border-color:var(--acc)}
+.vd .vt{font-weight:700;font-size:15px}.vd.good .vt{color:var(--grn)}.vd.bad .vt{color:var(--red)}
+.vd .vb{font-family:var(--fd);font-weight:800;font-size:46px;line-height:1}.vd .vb small{font-family:var(--fb);font-weight:500;font-size:13px;color:var(--mut);margin-left:8px}
+.facts div b .grn{color:var(--grn)}.facts div b .red{color:var(--red)}
+.nws{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.nws li{border-left:3px solid var(--acc);padding-left:11px;font-size:14px;line-height:1.4}.nws b{display:block;font-size:15px}.nws span{color:var(--mut)}
+
 /* ⟳ reload button: spins while the page reloads */
 .ib.spin svg,.side-foot button.spin svg{animation:rlspin .7s linear infinite}
 @keyframes rlspin{to{transform:rotate(360deg)}}
@@ -525,7 +548,7 @@ function monthOf(sd, ed) {
 function stateCodes(text) { var m = String(text || '').toUpperCase().match(/\b[A-Z]{2}\b/g) || []; return m.filter(function (x) { return ST[x]; }); }
 function routeParts(r) {
   r = String(r || '').trim(); if (!r) return ['', ''];
-  var m = r.split(/\s*(?:->|→|=>|—|–|\s-\s|\bto\b)\s*/i).filter(Boolean);
+  var m = r.split(/\s*(?:->|→|=>|—|–|\s-\s*|-\s+|\bto\b)\s*/i).filter(Boolean);
   if (m.length >= 2) return [m[0].trim(), m[m.length - 1].trim()];
   var s = r.match(/^([A-Za-z]{2})\s*-\s*([A-Za-z]{2})$/);
   if (s) return [s[1].toUpperCase(), s[2].toUpperCase()];
@@ -952,6 +975,90 @@ function brokersOf(a) {
 }
 
 /* the live week repeats a saved one when a week was archived and a new one was not started yet */
+/* ---------- what the loads teach: broker names, directions, the next load, a load to check ---------- */
+/* "ATS / 268212", "Landstar (odessa)", "LandStar Inc." -> one name: numbers of loads, notes in brackets and legal forms go away */
+function brokerName(s) {
+  var o = String(s || '').replace(/\([^)]*\)/g, ' ').replace(/\s*[\/|#].*$/, '').replace(/\s+[-–]?\s*\d{4,}\s*$/, '').replace(/[\s,]+(inc|llc|ltd|corp|co)\.?\s*$/i, '').replace(/\s+/g, ' ').replace(/[\s,.\-]+$/, '').trim();
+  return o;
+}
+function brokerKey(s) { return brokerName(s).toLowerCase().replace(/[^a-z0-9а-яё]+/g, ''); }
+function brokerStats(a) {
+  var map = {}, none = 0;
+  function put(name, g, mi, part) {
+    var k = brokerKey(name); if (!(g > 0)) return; if (!k) { if (!part) none++; return; }
+    var o = map[k] || (map[k] = { name: brokerName(name), c: 0, full: 0, g: 0, mi: 0, gr: 0 });
+    o.c++; o.g += g; if (!part) { o.full++; o.gr += g; o.mi += mi; }
+  }
+  a.loads.forEach(function (l) {
+    if (l.tonu) return;
+    var pm = 0; l.parts.forEach(function (q) { pm += q.mi; put(q.broker, q.pay, q.mi, true); });
+    put(l.broker, l.g0, l.mi - pm, false);
+  });
+  var list = Object.keys(map).map(function (k) { var o = map[k]; o.r = o.mi > 0 ? o.gr / o.mi : null; return o; });
+  /* those met more than once first, then by the rate */
+  list.sort(function (x, y) { return ((y.full > 1) - (x.full > 1)) || ((y.r || 0) - (x.r || 0)); });
+  return { list: list, none: none };
+}
+function stOf(text) { var c = stateCodes(text); return c.length ? c[c.length - 1] : ''; }
+function rated(a) { return a.loads.filter(function (l) { return !l.tonu && l.mi > 0 && l.g > 0; }); }
+function avgRate(ls) { var g = 0, m = 0; ls.forEach(function (l) { g += l.g; m += l.mi; }); return m > 0 ? g / m : null; }
+/* loads in the order they were hauled; next: the load picked up after this one in the same trip (a pause of over 5 days breaks the chain).
+   days: from this pickup to the next one, so the wait for the next load counts too; without a next load, pickup to delivery */
+function chain(ws) {
+  var ls = [];
+  ws.forEach(function (w) { w.loads.forEach(function (l) { if (!l.tonu && l.mi > 0 && l.g > 0 && l.pickup) ls.push(l); }); });
+  ls.sort(function (x, y) { return x.pickup < y.pickup ? -1 : x.pickup > y.pickup ? 1 : x.delivery < y.delivery ? -1 : x.delivery > y.delivery ? 1 : x.i - y.i; });
+  ls.forEach(function (l, i) {
+    var n = ls[i + 1], end = l.delivery && l.delivery >= l.pickup ? l.delivery : l.pickup;
+    l.next = n && n.wk.tripKey === l.wk.tripKey && daysBetween(end, n.pickup) <= 5 ? n : null;
+    var d = l.next && l.next.pickup >= end ? daysBetween(l.pickup, l.next.pickup) : daysBetween(l.pickup, end);
+    l.days = Math.max(1, d); l.perDay = l.g / l.days;
+    l.pair = l.next ? (l.g + l.next.g) / (l.mi + l.next.mi) : null;
+  });
+  return ls;
+}
+/* per state: out = loads picked up there, inn = loads delivered there */
+function stateStats(ls) {
+  var map = {};
+  function at(c) { return map[c] || (map[c] = { c: c, out: { c: 0, g: 0, mi: 0, r: null, ls: [] }, inn: { c: 0, g: 0, mi: 0, r: null, ls: [] } }); }
+  ls.forEach(function (l) {
+    var f = stOf(l.from), d = stOf(l.to), o;
+    if (f) { o = at(f).out; o.c++; o.g += l.g; o.mi += l.mi; o.ls.push(l); }
+    if (d) { o = at(d).inn; o.c++; o.g += l.g; o.mi += l.mi; o.ls.push(l); }
+  });
+  Object.keys(map).forEach(function (k) { ['out', 'inn'].forEach(function (s) { var o = map[k][s]; o.r = o.mi > 0 ? o.g / o.mi : null; }); });
+  return map;
+}
+/* what one more load costs: % of gross and money per mile (fuel, maintenance). Weekly payments are not here: they are due with or without this load */
+function unitCosts(ws) {
+  var last = ws.filter(function (w) { return w.G > 0 && w.M > 0; }).sort(function (x, y) { return x.end < y.end ? 1 : -1; }).slice(0, 6), G0 = 0, M0 = 0, pct = 0, mi = 0;
+  last.forEach(function (w) {
+    G0 += w.G; M0 += w.M;
+    w.items.forEach(function (e) { if (e.k === 'owner' || e.type === 'percent') pct += e.sum; else if (e.k === 'fuel' || e.type === 'cpm' || e.type === 'dlr_mile') mi += e.sum; });
+  });
+  return { pct: G0 > 0 ? pct / G0 : 0, mi: M0 > 0 ? mi / M0 : 0, n: last.length };
+}
+var HAUL = [[0, 300], [300, 600], [600, 1000], [1000, 1e9]];
+/* q: { gross, miles, dh, from, to } */
+function checkLoad(q, ls, uc, tr) {
+  var g = num(q.gross), lm = num(q.miles), dh = Math.max(0, num(q.dh)), mi = lm + dh;
+  if (!(g > 0) || !(lm > 0)) return null;
+  var avg = avgRate(ls), r = g / mi, b = HAUL.filter(function (x) { return lm > x[0] && lm <= x[1]; })[0];
+  var same = ls.filter(function (l) { return l.lm > b[0] && l.lm <= b[1]; }), st = stateStats(ls), o = { r: r, mi: mi, avg: avg };
+  o.diff = avg > 0 ? (r / avg - 1) * 100 : null;
+  o.verdict = o.diff == null ? 'none' : o.diff >= 10 ? 'good' : o.diff <= -10 ? 'bad' : 'ok';
+  o.need = avg > 0 ? avg * mi : null;
+  o.same = { r: avgRate(same), c: same.length, b: b };
+  o.from = q.from && st[q.from] && st[q.from].out.c ? st[q.from].out : null;
+  o.exit = q.to && st[q.to] && st[q.to].out.c ? st[q.to].out : null;
+  o.net = g * (1 - uc.pct) - mi * uc.mi;
+  if (tr && tr.goal > 0) {
+    var before = bonusState(tr.tiers, tr.goal, tr.net), after = bonusState(tr.tiers, tr.goal, tr.net + o.net);
+    o.goal = { pct0: tr.net / tr.goal * 100, pct1: (tr.net + o.net) / tr.goal * 100, b0: before.amount, b1: after.amount, next: after.next, toNext: after.toNext };
+  }
+  return o;
+}
+
 function isDupLive(lv, saved) {
   return saved.some(function (w) {
     var sameDates = wStart(w) === lv.startDate && wEnd(w) === lv.endDate;
@@ -964,7 +1071,7 @@ G.DGCalc = {
   num: num, isISO: isISO, iso: iso, parseISO: parseISO, today: today, addDays: addDays, daysBetween: daysBetween, mondayOf: mondayOf,
   calcDraft: calcDraft, week: week, agg: agg, MET: MET, CATS: CATS, catOf: catOf, cleanName: cleanName,
   normTiers: normTiers, bonusState: bonusState, payState: payState, buildTrips: buildTrips, pace: pace, extrasSum: extrasSum, tripNorm: tripNorm, tripKey: tripKey, weekSpan: weekSpan,
-  lanesOf: lanesOf, haulsOf: haulsOf, brokersOf: brokersOf, isDupLive: isDupLive, wStart: wStart, wEnd: wEnd,
+  lanesOf: lanesOf, haulsOf: haulsOf, brokersOf: brokersOf, brokerName: brokerName, brokerStats: brokerStats, stOf: stOf, rated: rated, avgRate: avgRate, chain: chain, stateStats: stateStats, unitCosts: unitCosts, checkLoad: checkLoad, STATES: Object.keys(ST).sort(), isDupLive: isDupLive, wStart: wStart, wEnd: wEnd,
   GAP_DAYS: GAP_DAYS
 };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -980,7 +1087,31 @@ var CFG = {
   key: 'sb_publishable_Koz8o_b4AjrHqcH1qCxYEA_cJNKn6l3',
   hub: 'https://ownergladiator.github.io/'
 };
-var VER = '1.3';
+var VER = '1.4';
+/* the list of updates: newest first. The top one pops up once after an update (openNews); all of them live in «Обновления».
+   To announce a new version: raise VER and add an entry on top with the same v. */
+var NEWS = [
+  { v: '1.4', d: '2026-12-22', items: [
+    [['Карта штатов', 'Откуда грузы платят лучше, а откуда хуже среднего. Раздел «Грузы» → «Направления».'], ['State map', 'Which states pay above or below average. Loads → Directions.']],
+    [['Груз вместе со следующим', 'Видно, не съел ли плохой выезд хорошую ставку.'], ['A load with the next one', 'Shows whether a weak way out ate up a good rate.']],
+    [['Проверка груза', 'Введите цену, мили и штаты: увидите, лучше ли груз среднего, сколько останется чистыми и насколько он приблизит к бонусу.'], ['Check a load', 'Enter the price, miles and states to see how it compares with the average, what it adds to net and how much closer it brings the bonus.']],
+    [['Заработок в день', 'У каждого груза есть gross в день, по нему можно сортировать список.'], ['Gross per day', 'Every load shows its gross per day, and the list can be sorted by it.']],
+    [['Рейтинг брокеров', 'Кто платит выше средней ставки и с кем работали не раз.'], ['Broker ranking', 'Who pays above the average rate and who you have worked with more than once.']]
+  ] },
+  { v: '1.3', d: '2026-12-13', items: [
+    [['Бонусы трака идут в цель рейса', 'Дополнительные доходы, например за инспекцию, прибавляются к чистому заработку.'], ['The truck’s bonuses count toward the goal', 'Extra income, such as for an inspection, is added to net.']],
+    [['Кнопка обновления страницы', 'Стрелка ⟳ вверху экрана.'], ['Reload button', 'The ⟳ arrow at the top of the screen.']]
+  ] },
+  { v: '1.2', d: '2026-11-28', items: [
+    [['Выплата бонуса', 'Видны дата выплаты, статус «Оплачено» или «Не оплачено» и высланная сумма.'], ['Bonus payout', 'You can see the payout date, the Paid or Not paid status and the amount sent.']]
+  ] },
+  { v: '1.1', d: '2026-11-24', items: [
+    [['Завершённые рейсы', 'Рейс, который водитель закрыл в OwnerGladiator Hub, отмечается как завершённый.'], ['Finished trips', 'A trip the driver closed in OwnerGladiator Hub is marked as finished.']]
+  ] },
+  { v: '1.0', d: '2026-11-14', items: [
+    [['Запуск приложения', 'Рейсы, цель по чистому заработку, бонус, недели и грузы.'], ['The app is launched', 'Trips, the net goal, the bonus, weeks and loads.']]
+  ] }
+];
 
 /* ---------------- small helpers ---------------- */
 var Store = { mem: {},
@@ -1070,6 +1201,31 @@ var L = {
   'l.unpaid': ['ждёт оплаты', 'awaiting payment'], 'l.partial': ['догруз', 'partial'], 'l.lanes': ['Направления', 'Lanes'], 'l.freq': ['Частые', 'Frequent'], 'l.bestR': ['Лучшая ставка', 'Best rate'],
   'l.brokers': ['Брокеры', 'Brokers'], 'l.brokersNone': ['Брокеры в грузах не указаны.', 'No brokers were entered for the loads.'], 'l.haul': ['Ставка по длине груза', 'Rate by load length'], 'l.noHaul': ['нет грузов', 'no loads'],
   'l.tonu': ['TONU: {n} · {a}, в ставки не входят', 'TONU: {n} · {a}, not counted in rates'], 'l.list': ['Список грузов', 'Load list'],
+  'l.tab.list': ['Список', 'List'], 'l.tab.map': ['Направления', 'Directions'], 'l.tab.check': ['Проверить груз', 'Check a load'],
+  'l.sort.day': ['За день', 'Per day'], 'l.day': ['{a} в день · {n}', '{a} a day · {n}'], 'l.dayT': ['Gross в день', 'Gross per day'],
+  'l.dayNote': ['«В день»: gross груза, делённый на дни от погрузки до следующей погрузки.', '“A day”: the load’s gross divided by the days from its pickup to the next pickup.'],
+  'l.bk.few': ['1 груз — мало для вывода', '1 load — too few to judge'], 'l.bk.none': ['У {n} брокер не указан, в рейтинг они не вошли.', '{n} without a broker, not in the ranking.'],
+  'l.bk.t': ['Рейтинг брокеров', 'Broker ranking'], 'l.bk.h': ['Сначала те, с кем работали не раз, потом по ставке. Процент — разница со средней ставкой {a}.', 'Brokers met more than once come first, then by rate. The percentage is the difference from the average rate of {a}.'],
+  'd.t': ['Карта штатов', 'State map'], 'd.out': ['Откуда грузились', 'Picked up in'], 'd.in': ['Куда везли', 'Delivered to'],
+  'd.hOut': ['Ставка грузов из этого штата. Средняя по всем рейсам: {a}/mi. Нажмите на штат.', 'Rate of loads out of the state. Average over all trips: {a}/mi. Tap a state.'],
+  'd.hIn': ['Ставка грузов в этот штат. Средняя по всем рейсам: {a}/mi. Нажмите на штат.', 'Rate of loads into the state. Average over all trips: {a}/mi. Tap a state.'],
+  'd.lgHi': ['выше средней на 10% и больше', '10% or more above average'], 'd.lgMid': ['около средней', 'about average'], 'd.lgLo': ['ниже на 10% и больше', '10% or more below'],
+  'd.few': ['1 груз', '1 load'], 'd.mapErr': ['Карта не загрузилась, список ниже работает.', 'The map did not load; the list below works.'],
+  'd.exit': ['Выезд оттуда', 'Loads out of there'], 'd.noExit': ['оттуда ещё не грузились', 'no loads out of there yet'], 'd.noIn': ['туда ещё не возили', 'no loads into it yet'],
+  'd.pair': ['Груз вместе со следующим', 'A load with the next one'], 'd.pairH': ['Дорогой груз в штат, откуда плохо выезжать, может выйти хуже дешёвого. Справа — ставка за оба груза вместе.', 'A well-paid load into a state that is hard to leave can end up worse than a cheap one. On the right is the rate of both loads together.'],
+  'd.one': ['сам груз {a}', 'the load itself {a}'], 'd.then': ['дальше {r} · {a}', 'then {r} · {a}'],
+  'd.pBest': ['Лучшие', 'Best'], 'd.pWorst': ['Худшие', 'Worst'], 'd.none': ['Появится, когда будет хотя бы два груза подряд.', 'Appears once there are two loads in a row.'],
+  'd.warn': ['Грузов пока мало: это подсказка, а не правило.', 'There are few loads so far: a hint, not a rule.'],
+  'q.t': ['Стоит ли брать груз?', 'Is this load worth taking?'], 'q.h': ['Введите цену и мили из предложения. Ничего не сохраняется.', 'Enter the price and miles from the offer. Nothing is saved.'],
+  'q.gross': ['Цена, $', 'Price, $'], 'q.miles': ['Мили с грузом', 'Loaded miles'], 'q.dh': ['Пустые мили', 'Empty miles'], 'q.from': ['Откуда', 'From'], 'q.to': ['Куда', 'To'], 'q.any': ['штат', 'state'],
+  'q.wait': ['Результат появится, как только введёте цену и мили.', 'The result appears once you enter the price and miles.'],
+  'q.good': ['Лучше среднего', 'Better than average'], 'q.ok': ['Около среднего', 'About average'], 'q.bad': ['Ниже среднего', 'Below average'], 'q.none': ['Сравнить пока не с чем', 'Nothing to compare with yet'],
+  'q.rate': ['за милю, с пустыми', 'per mile, empty included'], 'q.avg': ['Средняя ставка', 'Average rate'], 'q.need': ['Цена, чтобы выйти на среднюю', 'Price that matches the average'],
+  'q.same': ['Грузы такой же длины ({b} mi)', 'Loads of the same length ({b} mi)'], 'q.fromR': ['Обычно из {s}', 'Usually out of {s}'], 'q.exitR': ['Выезд из {s}', 'Loads out of {s}'], 'q.noData': ['нет данных', 'no data'],
+  'q.net': ['Останется чистыми', 'Adds to net'], 'q.goal': ['Цель рейса', 'Trip goal'], 'q.bonus': ['Бонус', 'Bonus'], 'q.toNext': ['До бонуса {a} останется', 'Left to the {a} bonus'],
+  'q.netH': ['Чистыми — после комиссии, топлива и ТО по последним неделям. Недельные платежи (страховка, платёж за трак) не вычтены: они есть и без этого груза.', 'Net is after commission, fuel and maintenance based on recent weeks. Weekly payments (insurance, truck payment) are not deducted: they are due without this load too.'],
+  'q.clear': ['Очистить', 'Clear'],
+  'n.t': ['Что нового', 'What’s new'], 'n.all': ['Обновления', 'Updates'], 'n.ok': ['Понятно', 'Got it'], 'n.more': ['Все обновления', 'All updates'], 'n.v': ['Версия {v}', 'Version {v}'],
   'o.title': ['Цели и доступ', 'Goals & access'], 'o.trips': ['Рейсы и цели', 'Trips and goals'], 'o.tripsHint': ['Рейсы берутся из OwnerGladiator Hub. Здесь каждому рейсу задаётся цель по чистому заработку, срок и уровни бонуса.', 'Trips come from OwnerGladiator Hub. Here each trip gets a net goal, an end date and bonus levels.'],
   'o.newTripHow': ['Новый рейс начинается в OwnerGladiator Hub: вкладка «Неделя» → 🛣️ Рейс → «+ Новый рейс…». Он сразу появится здесь.', 'A new trip starts in OwnerGladiator Hub: Week tab → 🛣️ Trip → “+ New trip…”. It shows up here right away.'],
   'o.lost': ['Цели без рейса', 'Goals without a trip'], 'o.lostHint': ['Рейс этой цели расформирован или переименован в Hub. Цель можно удалить.', 'The trip of this goal was ungrouped or renamed in the Hub. You can delete the goal.'], 'o.lostQ': ['Удалить цель «{n}»?', 'Delete the goal “{n}”?'],
@@ -1218,7 +1374,7 @@ var WORD = 'Dispatch<b>Gladiator</b>';
 /* ---------------- state ---------------- */
 var S = {
   user: null, page: 'trip', owners: [], isOwner: false, viewId: null, preview: false, tripId: null,
-  wkMetric: Store.get('dg_wkm') || 'net', ldScope: 'trip', ldSort: 'date', lane: 'freq', lanesAll: false, ldAll: false, cmpA: null, cmpB: null,
+  wkMetric: Store.get('dg_wkm') || 'net', ldScope: 'trip', ldSort: 'date', lane: 'freq', lanesAll: false, ldAll: false, ldTab: 'list', mapSide: 'out', mapSt: '', brkAll: false, chk: { gross: '', miles: '', dh: '', from: '', to: '' }, cmpA: null, cmpB: null,
   authMode: 'in', authEmail: '', loading: false, err: '', offline: false, loadedAt: 0, fullAt: 0, ready: false, ownersErr: '', stale: false
 };
 var D = { weeks: [], draft: null, draftAt: null, trips: [], access: [] };   /* what is on screen (the chosen driver) */
@@ -1384,7 +1540,8 @@ function derive() {
   all.sort(function (a, b) { return a.end < b.end ? 1 : a.end > b.end ? -1 : (a.live ? -1 : 1); });
   all.forEach(function (s) { s.trip = null; });
   trips.forEach(function (tr) { tr.weeks.forEach(function (s) { s.trip = tr; }); });
-  M = { ws: all, saved: ws, live: live, trips: trips, lost: trips.lost || [] };
+  var hauled = C.chain(all);
+  M = { hauled: hauled, ws: all, saved: ws, live: live, trips: trips, lost: trips.lost || [] };
   if (!S.tripId || !find(trips, S.tripId)) S.tripId = defaultTrip(trips);
   if (trips.length >= 2) {
     var cur = find(trips, S.tripId), i = trips.indexOf(cur);
@@ -1724,14 +1881,127 @@ function pgWeeks() {
 function loadHtml(l) {
   var h = '<div class="ld"><div class="rt">' + esc(l.from || l.route || '—') + (l.to ? '<span class="ar">→</span>' + esc(l.to) : '') + '</div>' +
     '<div class="rp' + (l.rpm == null ? ' dim' : '') + '">' + (l.tonu ? 'TONU' : fmt('rate', l.rpm) + '<small>/mi</small>') + '</div>' +
-    '<div class="mt">' + (l.pickup ? dR(l.pickup, l.delivery || l.pickup) + ' · ' : '') + (l.dh > 0 ? t('l.mi', { a: int(l.lm), b: int(l.dh) }) : t('l.miNo', { a: int(l.lm) })) + (l.broker ? ' · ' + esc(l.broker) : '') + (l.unpaid ? ' · <span class="acc">' + t('l.unpaid') + '</span>' : '') + '</div>' +
+    '<div class="mt">' + (l.pickup ? dR(l.pickup, l.delivery || l.pickup) + ' · ' : '') + (l.dh > 0 ? t('l.mi', { a: int(l.lm), b: int(l.dh) }) : t('l.miNo', { a: int(l.lm) })) + (l.perDay ? ' · ' + t('l.day', { a: money(l.perDay), n: pl(l.days, 'dy') }) : '') + (l.broker ? ' · ' + esc(l.broker) : '') + (l.unpaid ? ' · <span class="acc">' + t('l.unpaid') + '</span>' : '') + '</div>' +
     '<div class="gr">' + money(l.g) + '</div>';
   l.parts.forEach(function (q) { h += '<div class="pt">' + t('l.partial') + ': ' + esc([q.from, q.to].filter(Boolean).join(' → ') || '—') + ' · +' + money(q.pay) + ' · +' + int(q.mi) + ' mi' + (q.broker ? ' · ' + esc(q.broker) : '') + '</div>'; });
   return h + '</div>';
 }
+function fromTo(l) { return esc((l.from || '').split(',')[0] + ' → ' + (l.to || '').split(',')[0]); }
+function stPair(l) { return esc((C.stOf(l.from) || (l.from || '').split(',')[0]) + ' → ' + (C.stOf(l.to) || (l.to || '').split(',')[0])); }
+function toneOf(r, avg) { if (r == null || !(avg > 0)) return ''; var d = r / avg - 1; return d >= 0.1 ? 'hi' : d <= -0.1 ? 'lo' : 'mid'; }
+function toneCls(r, avg) { return { hi: ' grn', lo: ' red' }[toneOf(r, avg)] || ''; }
+function pctTxt(r, avg) { var d = Math.round((r / avg - 1) * 100); return (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d) + '%'; }
+function brokersHtml(a) {
+  var B = C.brokerStats(a), avg = C.avgRate(C.rated(a)), show = S.brkAll ? B.list : B.list.slice(0, 8);
+  return '<section>' + sec(t('l.bk.t')) + (B.list.length ? '<div class="hint" style="margin-bottom:8px">' + t('l.bk.h', { a: rate(avg) }) + '</div><div class="list">' + show.map(function (o, i) {
+    return '<div class="lane"><span class="i">' + (i + 1) + '</span><span class="k"><b>' + esc(o.name) + '</b><span>' + (o.c === 1 && o.r != null ? t('l.bk.few') : pl(o.c, 'ld')) + ' · ' + money(o.g) + '</span></span>' +
+      (o.r != null ? '<span class="r' + (o.full > 1 ? toneCls(o.r, avg) : '') + '">' + rate(o.r) + '<small class="df">' + pctTxt(o.r, avg) + '</small></span>' : '<span class="r"><small class="df">' + t('l.partial') + '</small></span>') + '</div>';
+  }).join('') + '</div>' + (B.list.length > 8 ? '<button class="btn g" style="margin-top:8px" data-act="brkAll">' + (S.brkAll ? t('c.less') : t('c.all', { n: B.list.length })) + '</button>' : '') : '<div class="hint">' + t('l.brokersNone') + '</div>') +
+    (B.none && B.list.length ? '<div class="hint" style="margin-top:6px">' + t('l.bk.none', { n: pl(B.none, 'ld') }) + '</div>' : '') + '</section>';
+}
+
+/* ---------- directions: state map, a load with the next one ---------- */
+var MAPD = null, MAPQ = null;
+function mdec(s, q) { var B = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', o = [], x = 0, y = 0, i = 0, v = [0, 0]; while (i < s.length) { for (var k = 0; k < 2; k++) { var r = 0, sh = 0, c; do { c = B.indexOf(s.charAt(i++)); r |= (c & 31) << sh; sh += 5; } while (c & 32); v[k] = (r & 1) ? ~(r >> 1) : (r >> 1); } x += v[0]; y += v[1]; o.push([x * q, y * q]); } return o; }
+/* the Hub's own map (../map-us.json): states as shared border lines, Albers km; label point: the centre of the largest piece */
+function loadMap() {
+  if (!MAPQ) MAPQ = fetch('../map-us.json?v=1').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (j) {
+    var arcs = j.arcs.map(function (a) { return mdec(a, j.q); });
+    MAPD = { us: j.us, st: j.st.map(function (s) {
+      var best = 0, cx = 0, cy = 0, d = s.r.map(function (ids) {
+        var p = []; ids.forEach(function (id) { var a = id < 0 ? arcs[~id].slice().reverse() : arcs[id]; p = p.length ? p.concat(a.slice(1)) : a.slice(); });
+        var A = 0, X = 0, Y = 0; p.forEach(function (u, i) { var w = p[(i + 1) % p.length], z = u[0] * w[1] - w[0] * u[1]; A += z; X += (u[0] + w[0]) * z; Y += (u[1] + w[1]) * z; });
+        if (Math.abs(A) > best) { best = Math.abs(A); cx = X / (3 * A); cy = Y / (3 * A); }
+        return 'M' + p.map(function (u) { return Math.round(u[0]) + ' ' + Math.round(u[1]); }).join('L') + 'Z';
+      }).join('');
+      return { c: s.c, d: d, x: cx, y: cy, a: best / 2 };
+    }) };
+    return MAPD;
+  }).catch(function (e) { MAPQ = null; throw e; });
+  return MAPQ;
+}
+var LABP = { MI: [60, 95], FL: [70, 0], LA: [-45, 0], MD: [10, -22], ID: [0, 60] };   /* labels moved off lakes and bends, km */
+function mapSvg(st, side, avg) {
+  var b = MAPD.us, p = 40, h = '<svg viewBox="' + (b[0] - p) + ' ' + (b[1] - p) + ' ' + (b[2] - b[0] + 2 * p) + ' ' + (b[3] - b[1] + 2 * p) + '" role="img" aria-label="' + t('d.t') + '">', lb = '';
+  MAPD.st.forEach(function (s) {
+    var o = st[s.c] && st[s.c][side], on = o && o.c > 0, any = !!st[s.c];
+    h += '<path class="ms-s ' + (on ? toneOf(o.r, avg) + (o.c === 1 ? ' few' : '') : '') + (S.mapSt === s.c ? ' sel' : '') + '" d="' + s.d + '"' + (any ? ' data-act="mapSt" data-v="' + s.c + '" style="cursor:pointer"' : '') + '><title>' + s.c + (on ? ' · ' + rate(o.r) + ' · ' + pl(o.c, 'ld') : '') + '</title></path>';
+    if (on && s.a > 14000) { var q = LABP[s.c] || [0, 0]; lb += '<text x="' + Math.round(s.x + q[0]) + '" y="' + Math.round(s.y + q[1] + 34) + '">' + s.c + '</text>'; }
+  });
+  return h + '<g class="ms-l">' + lb + '</g></svg>';
+}
+function paintMap() {
+  var box = $('#ms-map'); if (!box) return;
+  loadMap().then(function () { var e = $('#ms-map'); if (e) e.innerHTML = mapSvg(C.stateStats(model().hauled), S.mapSide, C.avgRate(model().hauled)); })
+    .catch(function () { var e = $('#ms-map'); if (e) e.innerHTML = '<div class="hint pad">' + t('d.mapErr') + '</div>'; });
+}
+function dirHtml(m) {
+  var ls = m.hauled, avg = C.avgRate(ls), st = C.stateStats(ls), side = S.mapSide;
+  if (!ls.length) return '<div class="empty"><b>' + t('l.none') + '</b></div>';
+  var rows = Object.keys(st).map(function (k) { return st[k]; }).filter(function (x) { return x[side].c > 0; }).sort(function (x, y) { return ((y[side].c > 1) - (x[side].c > 1)) || (y[side].r - x[side].r); });
+  var h = '<section>' + sec(t('d.t')) + '<div class="seg" style="grid-template-columns:1fr 1fr;max-width:460px;margin-bottom:8px"><button class="' + (side === 'out' ? 'on' : '') + '" data-act="mapSide" data-v="out">' + t('d.out') + '</button><button class="' + (side === 'inn' ? 'on' : '') + '" data-act="mapSide" data-v="inn">' + t('d.in') + '</button></div>' +
+    '<div class="hint" style="margin-bottom:8px">' + t(side === 'out' ? 'd.hOut' : 'd.hIn', { a: rate(avg) }) + '</div>' +
+    '<div class="card msc"><div id="ms-map" class="msm">' + (MAPD ? mapSvg(st, side, avg) : '') + '</div><div class="lgd ms-lg"><span><i class="hi"></i>' + t('d.lgHi') + '</span><span><i class="mid"></i>' + t('d.lgMid') + '</span><span><i class="lo"></i>' + t('d.lgLo') + '</span><span><i class="few"></i>' + t('d.few') + '</span></div></div>';
+  var sl = st[S.mapSt];
+  if (sl) h += '<div class="card pad" style="margin-top:8px"><b class="fd" style="font-size:20px">' + S.mapSt + '</b><div class="facts"><div><span>' + t('d.out') + '</span><b>' + (sl.out.c ? rate(sl.out.r) + ' <small>' + pl(sl.out.c, 'ld') + '</small>' : '<small>' + t('d.noExit') + '</small>') + '</b></div><div><span>' + t('d.in') + '</span><b>' + (sl.inn.c ? rate(sl.inn.r) + ' <small>' + pl(sl.inn.c, 'ld') + '</small>' : '<small>' + t('d.noIn') + '</small>') + '</b></div></div>' +
+    '<div class="facts">' + sl.out.ls.concat(sl.inn.ls.filter(function (l) { return sl.out.ls.indexOf(l) < 0; })).map(function (l) { return '<div><span>' + fromTo(l) + '</span><b>' + rate(l.rpm) + ' <small>' + money(l.g) + '</small></b></div>'; }).join('') + '</div></div>';
+  h += '<div class="list" style="margin-top:8px">' + rows.map(function (x) {
+    var o = x[side], ex = side === 'inn' ? (x.out.c ? t('d.exit') + ': ' + rate(x.out.r) : t('d.noExit')) : '';
+    return '<button class="lane tapl" data-act="mapSt" data-v="' + x.c + '"><span class="i">' + x.c + '</span><span class="k"><b>' + pl(o.c, 'ld') + ' · ' + money(o.g) + '</b>' + (ex ? '<span>' + ex + '</span>' : '') + '</span><span class="r' + (o.c > 1 ? toneCls(o.r, avg) : '') + '">' + rate(o.r) + '</span></button>';
+  }).join('') + '</div><div class="hint" style="margin-top:6px">' + t('d.warn') + '</div></section>';
+  var ps = ls.filter(function (l) { return l.pair != null; }).sort(function (x, y) { return y.pair - x.pair; });
+  function prow(l) { return '<div class="lane pr2"><span class="k"><b>' + fromTo(l) + '</b><span>' + t('d.one', { a: rate(l.rpm) }) + '</span><span>' + t('d.then', { r: stPair(l.next), a: rate(l.next.rpm) }) + '</span></span><span class="r' + toneCls(l.pair, avg) + '">' + rate(l.pair) + '</span></div>'; }
+  var top = ps.slice(0, Math.min(5, Math.ceil(ps.length / 2))), low = ps.slice(top.length).slice(-5).reverse();
+  var h2 = '<section>' + sec(t('d.pair')) + '<div class="hint" style="margin-bottom:8px">' + t('d.pairH') + '</div>' + (ps.length ? '<div class="list"><div class="ghd"><span>' + t('d.pBest') + '</span></div>' + top.map(prow).join('') + (low.length ? '<div class="ghd"><span>' + t('d.pWorst') + '</span></div>' + low.map(prow).join('') : '') + '</div>' : '<div class="hint">' + t('d.none') + '</div>') + '</section>';
+  return '<div class="dgrid g-ms"><div class="dcol">' + h + '</div><div class="dcol">' + h2 + '</div></div>';
+}
+
+/* ---------- check a load before taking it ---------- */
+function ckNum(v) { return pnum(String(v || '').replace(/[,\s](?=\d{3}(\D|$))/g, '')) || 0; }   /* 4,400 and 4 400 are thousands */
+function goalTrip(m) { var a = m.trips.filter(function (x) { return x.status === 'active'; }); return a.length ? a[a.length - 1] : null; }
+function checkOut() {
+  var m = model(), q = S.chk, tr = goalTrip(m), o = C.checkLoad({ gross: ckNum(q.gross), miles: ckNum(q.miles), dh: ckNum(q.dh), from: q.from, to: q.to }, m.hauled, C.unitCosts(m.ws), tr);
+  if (!o) return '<div class="empty">' + t('q.wait') + '</div>';
+  function row(l, v) { return '<div><span>' + l + '</span><b>' + v + '</b></div>'; }
+  function dat(x) { return x && x.r != null ? '<span class="' + (x.c > 1 ? toneCls(x.r, o.avg).trim() : '') + '" style="color:' + (x.c > 1 && toneCls(x.r, o.avg) ? '' : 'inherit') + '">' + rate(x.r) + '</span> <small>' + pl(x.c, 'ld') + '</small>' : '<small>' + t('q.noData') + '</small>'; }
+  var b = o.same.b, bl = b[0] === 0 ? '≤ 300' : b[1] > 1e6 ? '1000+' : b[0] + '–' + b[1];
+  var h = '<div class="card pad vd ' + o.verdict + '"><div class="vt">' + t('q.' + o.verdict) + (o.diff != null ? ' · ' + pctTxt(o.r, o.avg) : '') + '</div><div class="vb">' + rate(o.r) + '<small>' + t('q.rate') + '</small></div>' +
+    '<div class="facts">' + (o.avg ? row(t('q.avg'), rate(o.avg)) + row(t('q.need'), money(o.need)) : '') + row(t('q.same', { b: bl }), dat(o.same)) +
+    (S.chk.from ? row(t('q.fromR', { s: S.chk.from }), dat(o.from)) : '') + (S.chk.to ? row(t('q.exitR', { s: S.chk.to }), dat(o.exit)) : '') +
+    row(t('q.net'), '<span class="' + (o.net < 0 ? 'red' : '') + '" style="' + (o.net < 0 ? '' : 'color:inherit') + '">' + money(o.net) + '</span>');
+  if (o.goal) {
+    h += row(t('q.goal'), Math.floor(o.goal.pct0) + '% → ' + Math.floor(o.goal.pct1) + '%');
+    if (tr.bonus.tiers.length) h += row(t('q.bonus'), o.goal.b1 !== o.goal.b0 ? money(o.goal.b0) + ' → <span class="grn">' + money(o.goal.b1) + '</span>' : money(o.goal.b1));
+    if (o.goal.next) h += row(t('q.toNext', { a: money(o.goal.next.amount) }), money(o.goal.toNext));
+  }
+  return h + '</div><div class="hint" style="margin-top:8px">' + t('q.netH') + '</div></div>';
+}
+function checkHtml() {
+  var q = S.chk;
+  function f(k, cls) { return '<label class="fld"><span>' + t('q.' + k) + '</span><input class="in' + (cls || '') + '" id="ck-' + k + '" type="text" inputmode="decimal" autocomplete="off" value="' + esc(q[k]) + '" data-inp="ck" data-k="' + k + '"></label>'; }
+  function s(k) { return '<label class="fld"><span>' + t('q.' + k) + '</span><select class="in" id="ck-' + k + '" data-chg="ck" data-k="' + k + '"><option value="">' + t('q.any') + '</option>' + C.STATES.map(function (c) { return '<option' + (q[k] === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></label>'; }
+  return '<div class="mcols"><section>' + sec(t('q.t'), '<button class="lnk" data-act="ckClear">' + t('q.clear') + '</button>') + '<div class="card pad ckf">' + f('gross', ' money') +
+    '<div class="grid2">' + f('miles') + f('dh') + '</div><div class="grid2">' + s('from') + s('to') + '</div><div class="hint">' + t('q.h') + '</div></div></section><section id="ck-out" aria-live="polite">' + checkOut() + '</section></div>';
+}
+function ckPaint() { var e = $('#ck-out'); if (e) e.innerHTML = checkOut(); }
+
+/* ---------- what's new ---------- */
+function newsItem(n) { var i = LANG === 'en' ? 1 : 0; return '<ul class="nws">' + n.items.map(function (x) { return '<li><b>' + esc(x[i][0]) + '</b>' + (x[i][1] ? '<span>' + esc(x[i][1]) + '</span>' : '') + '</li>'; }).join('') + '</ul>'; }
+function newsSeen() { Store.set('dg_news', VER); }
+function openNews(all) {
+  newsSeen();
+  if (all) openSheet(sheetHd(t('n.all')) + NEWS.map(function (n) { return '<h4>' + t('n.v', { v: n.v }) + ' <small class="mut" style="font-family:var(--fb);font-weight:500;font-size:12.5px">' + dS(n.d) + '</small></h4>' + newsItem(n); }).join(''), 'news');
+  else openSheet(sheetHd(t('n.t'), t('n.v', { v: NEWS[0].v }) + ' · ' + dS(NEWS[0].d)) + newsItem(NEWS[0]) + '<button class="btn" data-act="close">' + t('n.ok') + '</button><button class="btn g" data-act="newsAll">' + t('n.more') + '</button>', 'news');
+}
+/* once per device after an update; never over another open window or before the data is on screen */
+function maybeNews() { if (S.user && S.ready && S.viewId && !SHEET && NEWS[0].v === VER && Store.get('dg_news') !== VER) openNews(false); }
+
 function pgLoads() {
   var m = model(), tr = curTrip(), h = topBits() + '<div class="ttl"><h1>' + t('l.title') + '</h1></div>';
   if (!m.ws.length || !tr) return '<div class="pg">' + h + emptyHtml() + '</div>';
+  h += '<div class="seg ldtabs">' + ['list', 'map', 'check'].map(function (x) { return '<button class="' + (S.ldTab === x ? 'on' : '') + '" data-act="ldTab" data-v="' + x + '" aria-pressed="' + (S.ldTab === x) + '">' + t('l.tab.' + x) + '</button>'; }).join('') + '</div>';
+  if (S.ldTab === 'map') return '<div class="pg">' + h + dirHtml(m) + '</div>';
+  if (S.ldTab === 'check') return '<div class="pg">' + h + checkHtml(m) + '</div>';
   var all = S.ldScope === 'all', a = all ? C.agg(m.ws) : tr.A;
   h += '<div class="seg" style="grid-template-columns:1fr 1fr;max-width:460px"><button class="' + (!all ? 'on' : '') + '" data-act="ldScope" data-v="trip">' + t('l.scopeT') + '</button><button class="' + (all ? 'on' : '') + '" data-act="ldScope" data-v="all">' + t('l.scopeA') + '</button></div>';
   if (!all) h += switcherHtml(tr);
@@ -1751,25 +2021,19 @@ function pgLoads() {
   loads.sort(function (x, y) {
     if (srt === 'rpm') return (y.rpm == null ? -1 : y.rpm) - (x.rpm == null ? -1 : x.rpm);
     if (srt === 'gross') return y.g - x.g;
+    if (srt === 'day') return (y.perDay || 0) - (x.perDay || 0);
     return x.pickup < y.pickup ? 1 : x.pickup > y.pickup ? -1 : 0;
   });
   var lim = !S.ldAll && loads.length > 25, show = lim ? loads.slice(0, 25) : loads;
   var lst = '<section>' + sec(t('l.list'), '<span class="sub">' + pl(loads.length, 'ld') + '</span>') +
-    '<div class="chips" style="margin-bottom:8px">' + ['date', 'rpm', 'gross'].map(function (x) { return '<button class="chip' + (srt === x ? ' on' : '') + '" data-act="ldSort" data-v="' + x + '" aria-pressed="' + (srt === x) + '">' + t('l.sort.' + x) + '</button>'; }).join('') + '</div>' +
+    '<div class="chips" style="margin-bottom:8px">' + ['date', 'rpm', 'day', 'gross'].map(function (x) { return '<button class="chip' + (srt === x ? ' on' : '') + '" data-act="ldSort" data-v="' + x + '" aria-pressed="' + (srt === x) + '">' + t('l.sort.' + x) + '</button>'; }).join('') + '</div>' +
     '<div class="list">' + show.map(loadHtml).join('') + '</div>' +
     (loads.length > 25 ? '<button class="btn g" style="margin-top:8px" data-act="ldAll">' + (S.ldAll ? t('c.less') : t('c.all', { n: loads.length })) + '</button>' : '') +
-    '<div class="hint" style="margin-top:6px">' + t('l.rateNote') + (a.tonuN ? ' ' + t('l.tonu', { n: a.tonuN, a: money(a.tonuG) }) : '') + '</div></section>';
-  var L1 = C.lanesOf(a);
-  if (S.lane === 'best') L1.sort(function (x, y) { return y.r - x.r; }); else L1.sort(function (x, y) { return (y.c - x.c) || (y.g - x.g); });
-  var ls = S.lanesAll ? L1 : L1.slice(0, 5);
-  var lanes = '<section>' + sec(t('l.lanes'), '<div class="seg in"><button class="' + (S.lane === 'freq' ? 'on' : '') + '" data-act="lane" data-v="freq">' + t('l.freq') + '</button><button class="' + (S.lane === 'best' ? 'on' : '') + '" data-act="lane" data-v="best">' + t('l.bestR') + '</button></div>') +
-    '<div class="list">' + ls.map(function (o, i) { return '<div class="lane"><span class="i">' + (i + 1) + '</span><span class="k"><b>' + esc(o.k) + '</b><span>' + pl(o.c, 'ld') + ' · ' + money(o.g) + '</span></span><span class="r">' + rate(o.r) + '</span></div>'; }).join('') + '</div>' +
-    (L1.length > 5 ? '<button class="btn g" style="margin-top:8px" data-act="lanesAll">' + (S.lanesAll ? t('c.less') : t('c.all', { n: L1.length })) + '</button>' : '') + '</section>';
-  var B = C.brokersOf(a);
-  var brk = '<section>' + sec(t('l.brokers')) + (B.length ? '<div class="list">' + B.slice(0, 12).map(function (o, i) { return '<div class="lane"><span class="i">' + (i + 1) + '</span><span class="k"><b>' + esc(o.name) + '</b><span>' + pl(o.c, 'ld') + ' · ' + money(o.g) + '</span></span><span class="r">' + (o.mi > 0 ? rate(o.r) : '<small class="mut" style="font-family:var(--fb);font-size:12px;font-weight:600">' + t('l.partial') + '</small>') + '</span></div>'; }).join('') + '</div>' : '<div class="hint">' + t('l.brokersNone') + '</div>') + '</section>';
+    '<div class="hint" style="margin-top:6px">' + t('l.rateNote') + ' ' + t('l.dayNote') + (a.tonuN ? ' ' + t('l.tonu', { n: a.tonuN, a: money(a.tonuG) }) : '') + '</div></section>';
+  var brk = brokersHtml(a);
   var H = C.haulsOf(a), mr = H.reduce(function (x, o) { return Math.max(x, o.r); }, 0) || 1;
   var haul = '<section>' + sec(t('l.haul')) + '<div class="card pad">' + H.map(function (o) { return '<div class="hb"><span>' + o.l + ' mi</span><span class="tr"><i style="width:' + (o.r / mr * 100).toFixed(0) + '%"></i></span><span class="v">' + (o.c ? pl(o.c, 'ld') + ' · <b>' + rate(o.r) + '</b>' : t('l.noHaul')) + '</span></div>'; }).join('') + '</div></section>';
-  return '<div class="pg">' + h + '<div class="dgrid g-ms"><div class="dcol">' + lst + '</div><div class="dcol">' + lanes + brk + haul + '</div></div></div>';
+  return '<div class="pg">' + h + '<div class="dgrid g-ms"><div class="dcol">' + lst + '</div><div class="dcol">' + brk + haul + '</div></div></div>';
 }
 
 /* ---------------- page: goals, access, settings ---------------- */
@@ -1813,6 +2077,7 @@ function pgMore() {
     '<button data-act="lang">' + I.globe + t('o.lang') + '<span class="r">' + (LANG === 'ru' ? 'Русский' : 'English') + '</span></button>' +
     '<button data-act="theme">' + I.sun + t('o.theme') + '<span class="r">' + t(THEME === 'light' ? 'o.light' : 'o.dark') + '</span></button>' +
     '<button data-act="refresh">' + I.refresh + t('c.refresh') + '<span class="r">' + (S.loadedAt ? dT(S.loadedAt) : '') + '</span></button>' +
+    '<button data-act="newsAll">' + I.info + t('n.all') + '<span class="r">' + VER + '</span></button>' +
     '<button data-act="joinOpen">' + I.users + t('j.title') + '</button>' +
     (S.isOwner ? '<a href="' + CFG.hub + '">' + I.link + t('o.hub') + '</a>' : '') +
     '<button data-act="pass">' + I.key + t('o.pass') + '</button>' +
@@ -1851,6 +2116,8 @@ function render() {
     return;
   }
   v.innerHTML = !S.ready ? '<div class="pg"><div class="empty">' + t('auth.wait') + '</div></div>' : (PAGES[S.page] || pgTrip)();
+  if (S.page === 'loads' && S.ldTab === 'map') paintMap();
+  maybeNews();
   Array.prototype.forEach.call(v.querySelectorAll('.scr[data-end]'), function (e) { e.scrollLeft = e.scrollWidth; });
 }
 function go(p, noHist) {
@@ -2266,8 +2533,10 @@ var ACT = {
   wkMetric: function (el) { S.wkMetric = el.dataset.k; Store.set('dg_wkm', S.wkMetric); render(); },
   ldScope: function (el) { S.ldScope = el.dataset.v; S.ldAll = S.lanesAll = false; render(); },
   ldSort: function (el) { S.ldSort = el.dataset.v; render(); },
-  ldAll: function () { S.ldAll = !S.ldAll; render(); }, lanesAll: function () { S.lanesAll = !S.lanesAll; render(); },
-  lane: function (el) { S.lane = el.dataset.v; render(); },
+  ldAll: function () { S.ldAll = !S.ldAll; render(); }, 
+  ldTab: function (el) { S.ldTab = el.dataset.v; render(); }, brkAll: function () { S.brkAll = !S.brkAll; render(); },
+  mapSide: function (el) { S.mapSide = el.dataset.v; render(); }, mapSt: function (el) { S.mapSt = S.mapSt === el.dataset.v ? '' : el.dataset.v; render(); },
+  ckClear: function () { S.chk = { gross: '', miles: '', dh: '', from: '', to: '' }; render(); }, newsAll: function () { openNews(true); },
   profiles: function () { openProfiles(); },
   setView: function (el) { setView(el.dataset.id); },
   preview: function (el) { S.preview = el.dataset.v === '1'; if (S.preview) go('trip'); else render(); window.scrollTo(0, 0); },
@@ -2290,9 +2559,10 @@ var ACT = {
 };
 var CHG = {
   cmpA: function (el) { S.cmpA = el.value; render(); }, cmpB: function (el) { S.cmpB = el.value; render(); },
-  ownerLabel: function (el) { ownerLabel(el.value); }
+  ownerLabel: function (el) { ownerLabel(el.value); },
+  ck: function (el) { S.chk[el.dataset.k] = el.value; ckPaint(); }
 };
-var INP = { te: function () { teHints(); } };
+var INP = { te: function () { teHints(); }, ck: function (el) { S.chk[el.dataset.k] = el.value; ckPaint(); } };
 document.addEventListener('touchstart', function () {}, { passive: true });
 document.addEventListener('click', function (e) {
   if (e.target === $('#sheet-bg')) { closeSheet(); return; }
