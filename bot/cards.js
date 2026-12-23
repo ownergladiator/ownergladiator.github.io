@@ -35,7 +35,7 @@ async function loadView(u, x) {
 }
 const when = (day, ap, till) => (day ? dm(day) + (ap ? ', ' + ap.slice(11) + (till ? '–' + till : '') : '') : '—');
 function loadLines(x, u) {
-  const o = x.o, L = [`<b>${esc(o.from || '?')} → ${esc(o.to || '?')}</b>`, `Погрузка ${when(o.pickup, o.ap?.pu, o.till?.pu)} · выгрузка ${when(o.delivery, o.ap?.de, o.till?.de)}`];
+  const o = x.o, L = [`<b>${esc(o.from || '?')} → ${esc(o.to || '?')}</b>`]; if (o.pickup || o.delivery) L.push(`Погрузка ${when(o.pickup, o.ap?.pu, o.till?.pu)} · выгрузка ${when(o.delivery, o.ap?.de, o.till?.de)}`);
   const mi = num(x.mi), dh = x.dh; L.push(`💵 <b>${o.gross ? usd(o.gross) : 'ставки нет'}</b>` + (mi ? ` · ${n0(mi)} mi${x.miApprox ? ' (примерно)' : ''}${dh ? ' + ' + n0(dh) + ' порожних' : ''}` + (o.gross ? ` · $${(o.gross / (mi + num(dh))).toFixed(2)}/mi` : '') : ''));
   const b = [o.broker && '🏢 ' + esc(o.broker), o.loadNo && '№ ' + esc(o.loadNo)].filter(Boolean).join(' · '); if (b) L.push(b);
   const w = [o.weight && n0(o.weight) + ' lb', o.commodity && esc(o.commodity)].filter(Boolean).join(' · '); if (w) L.push('⚖️ ' + w); return L;

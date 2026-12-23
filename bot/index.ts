@@ -128,13 +128,15 @@ async function setup(url) {
   await tg('setMyDescription', { description: 'Помощник по приложениям Gladiator: грузы из rate con, стейтменты, счета, топливо, BOL и POD, detention и напоминания. Личный бот, отвечает только владельцу.' }); await tg('setMyShortDescription', { short_description: 'Личный помощник по приложениям Gladiator' });
   try { const p = await fetch('https://ownergladiator.github.io/bot/avatar.jpg'); if (p.ok) { const fd = new FormData(); fd.append('photo', JSON.stringify({ type: 'static', photo: 'attach://f' })); fd.append('f', new Blob([await p.arrayBuffer()], { type: 'image/jpeg' }), 'f.jpg'); out.photo = await tgForm('setMyProfilePhoto', fd); } } catch (e) { out.photo = e.message; } out.info = await tg('getWebhookInfo'); return out;
 }
+/* does the way of a file from Telegram work: his own profile picture is downloaded and thrown away */
+async function check() { const r = (await sel('tg_links', { limit: 1 }))[0], p = await tg('getUserProfilePhotos', { user_id: r.tg_id, limit: 1 }), f = p.photos?.[0]?.at(-1); if (!f) return { file: 'no photo' }; const y = await loadFile({ file_id: f.file_id, mime: 'image/jpeg' }); return { file: y.mime, bytes: y.bytes.length, stt: !!(env('GROQ_API_KEY') || env('OPENAI_API_KEY')) }; }
 const J = (s, b) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
 const eq = (a, b) => { if (!a || !b || a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; };
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return J(200, { ok: true }); const hook = req.headers.get('x-telegram-bot-api-secret-token'), cron = req.headers.get('x-cron-secret');
   try {
     if (hook && eq(hook, await cfg('webhook_secret'))) { const x = await req.json(), dry = req.headers.get('x-dry') || '', job = als.run({ dry }, () => update(x).catch((e) => console.error('update', e?.message))); if (dry) { await job; return J(200, { ok: true }); } EdgeRuntime.waitUntil(job); return J(200, { ok: true }); }
-    if (cron && eq(cron, await cfg('cron_secret'))) { const b = await req.json().catch(() => ({})), dry = req.headers.get('x-dry') || ''; if (b.op === 'setup') return J(200, await setup(env('SUPABASE_URL') + '/functions/v1/tgbot')); const job = als.run({ dry }, async () => { for (const r of await sel('tg_links', {})) await tick(userOf(r)).catch((e) => console.error('tick', e?.message)); await clean(); }); if (dry) { await job; return J(200, { ok: true }); } EdgeRuntime.waitUntil(job); return J(200, { ok: true }); }
+    if (cron && eq(cron, await cfg('cron_secret'))) { const b = await req.json().catch(() => ({})), dry = req.headers.get('x-dry') || ''; if (b.op === 'setup') return J(200, await setup(env('SUPABASE_URL') + '/functions/v1/tgbot')); if (b.op === 'check') return J(200, await check()); const job = als.run({ dry }, async () => { for (const r of await sel('tg_links', {})) await tick(userOf(r)).catch((e) => console.error('tick', e?.message)); await clean(); }); if (dry) { await job; return J(200, { ok: true }); } EdgeRuntime.waitUntil(job); return J(200, { ok: true }); }
   } catch (e) { console.error('serve', e?.message); return J(500, { error: 'failed', why: cron ? e?.message : undefined }); }
   return J(401, { error: 'no' });
 });
