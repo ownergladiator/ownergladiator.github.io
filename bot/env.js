@@ -30,7 +30,8 @@ export const upd = (t, o, patch) => rest('PATCH', `${t}?${q(o)}`, patch, 'return
 export const del = (t, o) => rest('DELETE', `${t}?${q(o)}`, undefined, 'return=representation');
 export const rpc = (fn, args) => rest('POST', `rpc/${fn}`, args);
 let CFG = null;
-export async function cfg(k) { if (!CFG) { CFG = {}; for (const r of await sel('tg_config', { select: 'key,val' })) CFG[r.key] = r.val; } return CFG[k] || ''; }
+/* one shared request: messages that come together right after a cold start all wait for the same answer */
+export async function cfg(k) { CFG = CFG || sel('tg_config', { select: 'key,val' }).then((L) => Object.fromEntries(L.map((r) => [r.key, r.val]))).catch((e) => { CFG = null; throw e; }); return (await CFG)[k] || ''; }
 
 /* ---------- storage ---------- */
 const encPath = (p) => p.split('/').map(encodeURIComponent).join('/');

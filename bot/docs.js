@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { claude, M_READ, b64, aiTake } from './env.js';
+import { claude, M_READ, b64, aiTake, ctx, ins } from './env.js';
 import { H, num, isISO, daysBetween } from './week.js';
 import AG from './agparse.js';
 export { AG };
@@ -78,6 +78,7 @@ export async function readDoc(uid, { parts = [], text = '', today }) {
   content.push({ type: 'text', text: `Today is ${today}.\n` + (t ? `<message>\n${t}\n</message>\n` : '') + 'Save this document with save_document.' });
   const j = await claude({ model: M_READ, max_tokens: 6000, system: SYSTEM, tools: [TOOL], tool_choice: { type: 'tool', name: 'save_document' }, messages: [{ role: 'user', content }] });
   const a = (j.content || []).find((x) => x.type === 'tool_use')?.input; if (!a) throw new Error('ai empty');
+  if (ctx().dry) await ins('tg_out', { run: ctx().dry, method: 'ai', payload: { a, stop: j.stop_reason, usage: j.usage } });
   const un = Array.isArray(a.unsure) ? a.unsure.map(String) : [], T = a.doc_type;
   if ((T === 'rate_confirmation' || T === 'load_offer') && a.load) { const o = toLoad(a.load, un, today, pdfText || text); return { kind: T === 'load_offer' ? 'offer' : 'load', o }; }
   if (T === 'carrier_statement' && a.statement) return { kind: 'statement', st: toStatement(a.statement) };
