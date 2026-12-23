@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PTI Gladiator</title>
+<meta name="description" content="PTI Gladiator: ежедневный осмотр трака и трейлера по шагам, с фото и журналом.">
+<meta name="theme-color" content="#0d0f12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PTI">
+<meta name="application-name" content="PTI Gladiator">
+<meta name="format-detection" content="telephone=no">
+<meta name="robots" content="noindex">
+<!--
+  PTI Gladiator: the daily pre-trip inspection of a pickup + gooseneck hotshot rig, step by step, with photos and a journal.
+  A sibling of OwnerGladiator Hub (same Supabase project, same sign-in).
+  What it owns: pti_reports (one row per inspection; items = steps with result, note, value, photo ids), pti_settings (one row per user:
+  changes to the default checklist) and the private bucket pti-photos (<user>/<report>/<photo>.jpg plus a small _t.jpg). It never touches the Hub's tables.
+  Works without signal: every change goes to IndexedDB first (reports in "kv", photos in "ph"), then to the cloud when there is a connection.
+  sw.js keeps a copy of the page itself so that it opens offline.
+-->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet" crossorigin="anonymous">
+<style>
+/* VOICE: напарник на обходе: что посмотреть, коротко, без лекций.
+   IDEA: схема сцепки сверху, и по ней видно, где ты сейчас стоишь и что уже проверено.
+   COLOUR/TYPE: семейство Gladiator: ночной #0d0f12, жёлтый #ffc400, Barlow / Barlow Condensed.
+   LAYOUT: один шаг на экран, большие кнопки внизу под большой палец; журнал: календарь и список. */
+:root{color-scheme:dark;--bg:#0d0f12;--card:#15181d;--card2:#1b1f26;--line:#2a2f38;--line2:#22262e;--ink:#f4f4f2;--mut:#9aa1ad;--acc:#ffc400;--acc2:#e3a300;--ok:#3ddc97;--warn:#ffb547;--bad:#ff5a5f;--bad2:#ff8a8d;--cond:'Barlow Condensed','Arial Narrow',sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:15px/1.45 Barlow,-apple-system,'Segoe UI',Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+a{color:var(--acc)}
+.wrap{max-width:760px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 14px calc(112px + env(safe-area-inset-bottom))}
+.boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg);color:var(--mut);font-size:14px;z-index:70}
+.boot svg{width:84px;height:auto}
+.auth{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+.auth .box{width:100%;max-width:400px;display:flex;flex-direction:column;gap:12px}
+.auth .logo{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:4px;text-align:center}
+.auth .logo svg{width:108px;height:auto}
+.auth .bn{font:800 clamp(28px,9vw,36px)/1 var(--cond);letter-spacing:.3px}
+.auth .bn b{color:var(--acc)}
+.tagline{font-size:14px;color:var(--mut);line-height:1.4;max-width:330px}
+.rdash{height:5px;border-radius:3px;background:repeating-linear-gradient(90deg,var(--acc) 0 22px,transparent 22px 40px);opacity:.85}
+.fld{display:flex;flex-direction:column;gap:5px}
+.fld>span{font-size:12.5px;font-weight:600;color:var(--mut)}
+.msg{font-size:13.5px;line-height:1.4}.msg:empty{display:none}.msg.err{color:var(--bad2)}.msg.ok{color:var(--ok)}
+.auth .seg{display:grid;grid-template-columns:1fr 1fr}
+.auth .btn{width:100%;min-height:46px;font-size:15px}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--mut)}
+.hint{font-size:12.5px;color:var(--mut);text-align:center}
+.top{display:flex;align-items:center;justify-content:space-between;height:46px;margin-bottom:8px}
+.brand{display:flex;align-items:center;gap:8px;font:800 25px/1 var(--cond);letter-spacing:.3px}
+.brand b{color:var(--acc);font-weight:800}
+.emb{display:flex}.emb svg{width:30px;height:auto;display:block}
+.hdr-r{display:flex;align-items:center;gap:8px}
+.sync{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none}
+.sync.pend{background:var(--warn)}.sync.off{background:var(--bad)}
+.iconbtn{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;flex:none}
+.iconbtn.spin svg{animation:rlspin .7s linear infinite}
+@keyframes rlspin{to{transform:rotate(360deg)}}
+.menu-list{display:flex;flex-direction:column}
+.menu-list a,.menu-list button{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 4px;border:0;border-top:1px solid var(--line2);background:none;color:var(--ink);font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;text-align:left;width:100%}
+.menu-list>:first-child{border-top:0}
+.menu-list svg{flex:none;color:var(--mut)}
+.msec{margin-top:14px}
+.ver{font-size:12px;color:var(--mut);text-align:center;margin-top:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.lbl{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.num{font-family:var(--cond);font-weight:800;font-variant-numeric:tabular-nums}
+.stack{display:flex;flex-direction:column;gap:10px}
+h2{font:800 22px/1.1 var(--cond);margin:0}
+p{margin:6px 0}
+.note{font-size:13px;color:var(--mut)}
+.btn{min-height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-weight:600;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+.btn.sm{min-height:38px;padding:0 12px;font-size:13.5px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#171200}
+.btn.big{min-height:54px;font:800 21px/1 var(--cond);letter-spacing:.2px;border-radius:14px;width:100%}
+.btn.dan{color:var(--bad2);border-color:rgba(255,90,95,.4)}
+.btn.okb{background:var(--ok);border-color:var(--ok);color:#04170e}
+.btn:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.seg{display:inline-flex;background:#0f1216;border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+.seg button{min-height:36px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:var(--mut);font-weight:600;font-size:13.5px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--card2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+input,select,textarea{font:500 16px Barlow,sans-serif;color:var(--ink);background:#0f1216;border:1px solid var(--line);border-radius:10px;height:44px;padding:0 11px;width:100%}
+textarea{height:auto;min-height:84px;padding:9px 11px;resize:vertical;line-height:1.4}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:2px 11px;border-radius:999px;font-weight:700;font-size:13px;white-space:nowrap;border:1px solid var(--line);color:var(--mut)}
+.chip.ok{background:rgba(61,220,151,.12);color:var(--ok);border-color:rgba(61,220,151,.35)}
+.chip.warn{background:rgba(255,181,71,.12);color:var(--warn);border-color:rgba(255,181,71,.35)}
+.chip.bad{background:rgba(255,90,95,.12);color:var(--bad2);border-color:rgba(255,90,95,.4)}
+/* rig map */
+.rig{display:block;width:100%;height:auto;max-height:190px}
+.rig.bob{max-height:120px}
+.rig .hitp{cursor:pointer}
+@keyframes pul{0%{opacity:.95;r:5px}100%{opacity:0;r:15px}}
+.rig .pulse{animation:pul 1.5s ease-out infinite}
+/* today */
+.hero .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.hero .ttl{font:800 clamp(30px,8.6vw,40px)/1 var(--cond);margin:3px 0 0}
+.hero .sub{color:var(--mut);font-size:14px;margin:5px 0 8px}
+.hero .rig{margin:4px 0 12px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.wd{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;padding:4px 0;cursor:pointer;font-size:11.5px;font-weight:600;color:var(--mut)}
+.wd:disabled{cursor:default}
+.dd{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;font:700 17px/1 var(--cond);border:1px solid var(--line);color:var(--mut);background:transparent;position:relative}
+.dd.ok{background:rgba(61,220,151,.16);border-color:rgba(61,220,151,.5);color:var(--ok)}
+.dd.bad{background:rgba(255,90,95,.16);border-color:rgba(255,90,95,.55);color:var(--bad2)}
+.dd.draft{border-color:var(--acc);border-style:dashed;color:var(--acc)}
+.dd.today{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--acc)}
+.row{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid var(--line2)}
+.row:first-of-type{border-top:0}
+.row .t{flex:1}
+.row .t b{display:block;font-size:15px;font-weight:600;line-height:1.3}
+.row .t span{display:block;font-size:13px;color:var(--mut)}
+.row .t .red{color:var(--bad2)}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px}
+/* journal */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px 4px;justify-items:center;margin-top:8px}
+.cal .h{font-size:11.5px;font-weight:600;color:var(--mut)}
+.cal button{background:none;border:0;padding:2px;cursor:pointer}
+.cal button:disabled{cursor:default}
+.cal .dd{width:40px;height:40px}
+.cal .fut{opacity:.35}
+.jr{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;background:none;border:0;border-top:1px solid var(--line2);padding:10px 0;text-align:left;cursor:pointer}
+.jr:first-child{border-top:0}
+.jr .d{text-align:center;font:800 24px/1 var(--cond)}
+.jr .d small{display:block;font:600 11.5px/1.3 Barlow,sans-serif;color:var(--mut)}
+.jr b{font-size:15px;font-weight:600;display:block}
+.jr .m{font-size:13px;color:var(--mut);display:block}
+/* report */
+.rep-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.rep-h h2{font-size:26px}
+.facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 2px}
+.facts div{font-size:13px;color:var(--mut)}
+.facts b{display:block;color:var(--ink);font:800 21px/1.1 var(--cond)}
+.ri{padding:10px 0;border-top:1px solid var(--line2);scroll-margin-top:16px}
+.ri:first-of-type{border-top:0}
+.ri .h{display:flex;gap:9px;align-items:flex-start}
+.ri .h svg{flex:none;margin-top:2px}
+.ri .h b{flex:1;font-weight:600;font-size:15px;line-height:1.35}
+.ri .h .v{color:var(--mut);font-size:13.5px;white-space:nowrap}
+.ri .nt{margin:5px 0 0 29px;font-size:14px;color:var(--bad2)}
+.ri .nt small{display:block;color:var(--mut);font-size:12.5px}
+.phs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin:8px 0 0 29px}
+.ph{position:relative;display:block;width:100%;aspect-ratio:4/3;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#0f1216;padding:0;cursor:pointer}
+.ph img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .2s}
+.ph img[src]{opacity:1}
+.ph .cl{position:absolute;right:5px;bottom:5px;background:rgba(13,15,18,.8);border-radius:7px;padding:2px 5px;font-size:11px;color:var(--warn);font-weight:600}
+.ph.no::after{content:'нет сети';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mut)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.acts .sp{flex:1}
+/* checklist settings */
+.li{display:grid;grid-template-columns:minmax(0,1fr) 44px 46px;gap:6px;align-items:center;padding:7px 0;border-top:1px solid var(--line2)}
+.li:first-of-type{border-top:0}
+.li .n{font-weight:600;font-size:14.5px;line-height:1.3;background:none;border:0;padding:0;text-align:left}
+.li.off .n{color:var(--mut);text-decoration:line-through}
+.li button.n{cursor:pointer;text-decoration-line:underline;text-decoration-style:dotted;text-decoration-color:var(--mut);text-underline-offset:3px}
+.cam{width:44px;height:40px;border-radius:10px;border:1px solid var(--line);background:#0f1216;color:#5b6370;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.cam[aria-pressed=true]{color:var(--acc);border-color:rgba(255,196,0,.45);background:rgba(255,196,0,.08)}
+.sw{width:46px;height:28px;border-radius:999px;border:1px solid var(--line);background:#0f1216;position:relative;cursor:pointer;padding:0}
+.sw::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#5b6370;transition:transform .15s}
+.sw[aria-checked=true]{background:rgba(61,220,151,.22);border-color:rgba(61,220,151,.5)}
+.sw[aria-checked=true]::after{transform:translateX(18px);background:var(--ok)}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--acc)}
+/* nav */
+nav.nav{position:fixed;left:0;right:0;bottom:0;height:calc(76px + env(safe-area-inset-bottom));background:rgba(13,15,18,.97);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 max(6px,calc(50vw - 300px)) calc(10px + env(safe-area-inset-bottom));z-index:20}
+nav.nav button{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--mut);font-size:11px;font-weight:600;background:none;border:0;padding:8px 0;cursor:pointer;position:relative}
+nav.nav button[aria-current=page]{color:var(--acc);font-weight:700}
+nav.nav .plus{justify-self:center;width:56px;height:56px;border-radius:18px;background:var(--acc);color:#171200;margin-top:-24px;box-shadow:0 6px 18px rgba(255,196,0,.28);justify-content:center;padding:0}
+nav.nav .bdg{position:absolute;top:3px;left:calc(50% + 6px);min-width:17px;height:17px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
+/* step by step */
+.wz{position:fixed;inset:0;background:var(--bg);z-index:40;display:flex;flex-direction:column}
+.wz-t{flex:none;padding:calc(8px + env(safe-area-inset-top)) 12px 0;max-width:620px;width:100%;margin:0 auto}
+.wz-b{display:flex;align-items:center;gap:10px}
+.wz-b .c{flex:1;text-align:center;font:700 18px/1 var(--cond)}
+.wz-b .c small{display:block;font:500 12px/1.3 Barlow,sans-serif;color:var(--mut)}
+.prog{display:flex;gap:3px;margin:9px 0 2px}
+.prog i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.prog i.ok{background:var(--ok)}.prog i.bad{background:var(--bad)}.prog i.na{background:#5b6370}.prog i.cur{background:var(--acc)}
+.wz-m{flex:1;overflow:auto;overscroll-behavior:contain;padding:6px 14px 18px;max-width:620px;width:100%;margin:0 auto}
+.wz-m .rig{max-height:120px;margin-bottom:6px}
+.wz-m h1{font:800 clamp(27px,7.6vw,34px)/1.05 var(--cond);margin:2px 0 6px}
+.wz-m ul{margin:0;padding:0;list-style:none}
+.wz-m li{position:relative;padding:3px 0 3px 18px;font-size:16px;line-height:1.4}
+.wz-m li::before{content:'';position:absolute;left:2px;top:12px;width:7px;height:7px;border-radius:2px;background:var(--acc)}
+.shoot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;min-height:168px;border:2px dashed #3a414c;border-radius:16px;background:#101317;color:var(--mut);font-weight:600;font-size:15px;margin-top:12px;cursor:pointer}
+.shoot svg{color:var(--acc)}
+.big-ph{position:relative;margin-top:12px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0f1216}
+.big-ph button.z{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+.big-ph img{display:block;width:100%;max-height:44vh;min-height:150px;object-fit:cover}
+.big-ph .x{position:absolute;right:8px;top:8px;background:rgba(13,15,18,.78)}
+.mini{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+.mini.alt{justify-content:space-between;gap:4px}.mini.alt .lnk{font-size:13.5px;padding:0 2px}
+.prev{display:flex;gap:10px;align-items:center;width:100%;margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 12px 7px 7px;text-align:left;cursor:pointer;font-size:13.5px;color:var(--mut)}
+.prev .ph{width:64px;flex:none}
+.prev b{display:block;color:var(--ink);font-size:14px;font-weight:600}
+.was{border:1px solid rgba(255,181,71,.4);background:rgba(255,181,71,.09);border-radius:12px;padding:9px 12px;margin:2px 0 8px;font-size:14px}
+.was b{color:var(--warn)}
+.val{display:flex;align-items:center;gap:10px;margin-top:12px}
+.val span{flex:1;font-size:14px;color:var(--mut);line-height:1.3}
+.val input{width:130px;font:800 22px var(--cond);text-align:right}
+.val i{font-style:normal;color:var(--mut);width:24px;font-size:14px}
+.wz-f{flex:none;border-top:1px solid var(--line);background:var(--bg);padding:10px 14px calc(12px + env(safe-area-inset-bottom))}
+.wz-f>div{max-width:592px;margin:0 auto;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}
+.wz-f .btn.dan{min-height:54px;font-size:15px;border-radius:14px}
+.lnk{background:none;border:0;color:var(--mut);font-weight:600;font-size:14px;min-height:40px;padding:0 4px;cursor:pointer;text-decoration:underline;text-decoration-color:#4a5160;text-underline-offset:4px}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:12.5px;color:var(--mut)}
+.sum b{display:block;font:800 30px/1 var(--cond);color:var(--ink)}
+.stop{border:1px solid rgba(255,90,95,.5);background:rgba(255,90,95,.12);border-radius:14px;padding:11px 14px;margin:10px 0;font-size:15px}
+.stop b{color:var(--bad2);font:800 21px/1.1 var(--cond);display:block;margin-bottom:2px}
+/* sheets, viewer */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:50}
+.sheet{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:18px 18px 0 0;padding:14px 16px calc(22px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.ov{align-items:center}.sheet{border-radius:18px}}
+.shh{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pick{display:grid;gap:8px;margin-top:12px}
+.pick button{display:flex;align-items:center;gap:12px;min-height:62px;border-radius:14px;border:1px solid var(--line);background:var(--card2);padding:8px 14px;text-align:left;cursor:pointer;font-size:13.5px;color:var(--mut)}
+.pick button b{display:block;font:800 21px/1.1 var(--cond);color:var(--ink)}
+.pick button.last{border-color:var(--acc)}
+.pick svg{flex:none;width:86px;height:auto}
+.vw{position:fixed;inset:0;background:#000;z-index:60;display:flex;flex-direction:column}
+.vw .im{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;touch-action:pan-x pan-y pinch-zoom}
+.vw img{max-width:100%;max-height:100%;object-fit:contain}
+.vw .cp{padding:10px 14px calc(14px + env(safe-area-inset-bottom));background:rgba(13,15,18,.96);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+.vw .cp b{display:block;font-size:15px}
+.vw .cp span{font-size:13px;color:var(--mut)}
+.vw .x{position:absolute;right:12px;top:calc(10px + env(safe-area-inset-top));background:rgba(13,15,18,.8)}
+.hist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.hist figure{margin:0}
+.hist figcaption{font-size:13px;color:var(--mut);margin-top:3px}
+.hist figcaption b{color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:calc(98px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#22262e;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px;z-index:80;max-width:calc(100vw - 28px);width:max-content}
+.empty{padding:14px 0;color:var(--mut);font-size:14px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(prefers-reduced-motion:reduce){.rig .pulse{animation:none;opacity:.6}.sw::after,.ph img{transition:none}}
+@media print{
+  :root{color-scheme:light;--bg:#fff;--card:#fff;--card2:#fff;--line:#bbb;--line2:#ddd;--ink:#111;--mut:#555;--ok:#087a4b;--bad:#c4161c;--bad2:#c4161c;--warn:#8a5a00}
+  .nav,.top,.noprint,.toast{display:none!important}.wrap{padding:0;max-width:none}.card{break-inside:avoid;border-radius:0;border-width:1px 0 0;padding:8px 0}
+  .ri{break-inside:avoid}.phs{grid-template-columns:repeat(4,1fr)}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div id="boot" class="boot"><span id="boot-emb"></span><div>PTI Gladiator</div></div>
+<div id="auth" class="auth" hidden></div>
+<div id="app" hidden>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span id="hdr-emb" class="emb"></span><span>PTI <b>Gladiator</b></span></div>
+    <div class="hdr-r">
+      <span class="sync" id="sync" role="img" aria-label="Сохранено"></span>
+      <button class="iconbtn" data-act="reloadPage" aria-label="Обновить страницу" title="Обновить страницу"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#f4f4f2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+      <button class="iconbtn" data-act="menu" aria-label="Меню и аккаунт"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f4f4f2" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </header>
+  <main>
+    <section id="t-today" class="stack"></section>
+    <section id="t-log" class="stack" hidden></section>
+    <section id="t-prob" class="stack" hidden></section>
+    <section id="t-list" class="stack" hidden></section>
+    <section id="t-rep" hidden></section>
+  </main>
+</div>
+<nav class="nav" aria-label="Разделы" id="nav"></nav>
+</div>
+<div id="wz" class="wz" hidden></div>
+<div id="ov" class="ov" hidden></div>
+<div id="vw" class="vw" hidden></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<input class="vh" type="file" id="cam" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+<input class="vh" type="file" id="gal" accept="image/*" multiple tabindex="-1" aria-hidden="true">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+<script>
+{
+'use strict';
+const CFG={
+  url:'https://cbbqnocjrcalatlcjvzz.supabase.co',
+  key:'sb_publishable_Koz8o_b4AjrHqcH1qCxYEA_cJNKn6l3',
+  tok:'sb-cbbqnocjrcalatlcjvzz-auth-token',bucket:'pti-photos',
+  hub:'https://ownergladiator.github.io/',accounting:'https://ownergladiator.github.io/accounting/',
+  dispatch:'https://ownergladiator.github.io/dispatch/',money:'https://ownergladiator.github.io/money/',
+  weight:'https://ownergladiator.github.io/weight/',ice:'https://ownergladiator.github.io/ice/'
+};
+const VER='1.0';
+const Store={mem:{},
+  get(k){try{return localStorage.getItem(k);}catch(e){return k in this.mem?this.mem[k]:null;}},
+  set(k,v){try{localStorage.setItem(k,v);}catch(e){this.mem[k]=v;}},
+  del(k){try{localStorage.removeItem(k);}catch(e){delete this.mem[k];}}};
+
+/* ---------- the checklist: one walk round the rig, clockwise from the driver's door back to the hood ----------
+   id never changes (the journal and photo history hang on it); p:1 = photo; f = a number to write down;
+   m: 't' = only with the trailer, 'l' = only with a load; at = where the step is on the rig map */
+const GR=[['hood','Под капотом'],['cab','Кабина'],['left','Трак: левая сторона'],['hitch','Сцепка'],['tl','Трейлер: левая сторона'],['rear','Сзади'],['tr','Трейлер: правая сторона'],['right','Трак: правая сторона'],['go','Перед выездом']];
+const LIST=[
+  {id:'oil',g:'hood',t:'Уровень масла',p:1,at:[21,41],d:['Двигатель заглушен хотя бы 5 минут, площадка ровная','Уровень в рабочей зоне щупа, между метками','Масло не молочное и не пахнет соляркой']},
+  {id:'cool',g:'hood',t:'Антифриз',p:1,at:[21,55],d:['В бачке между MIN и MAX','Горячую крышку не открывай']},
+  {id:'fluids',g:'hood',t:'Тормозуха, гидроусилитель, омыватель',at:[33,41],d:['Все три уровня в норме','Уровень упал по сравнению со вчера? Ищи течь']},
+  {id:'belts',g:'hood',t:'Ремень, шланги, АКБ, течи',at:[33,55],d:['Ремень целый, шланги сухие','Клеммы АКБ затянуты, без налёта','Под траком нет свежих луж']},
+  {id:'dash',g:'cab',t:'Приборка и одометр',p:1,at:[53,56],f:['Одометр','mi'],d:['Заведи двигатель: не горят Check Engine, ABS, давление масла, вода в топливе','Топлива и DEF (если есть) хватит','Одометр попал в кадр']},
+  {id:'brake',g:'cab',t:'Тормоза',at:[53,40],d:['Педаль твёрдая, не проваливается','Ручник держит','Контроллер видит трейлер, рычажок его притормаживает']},
+  {id:'glass',g:'cab',t:'Стёкла, зеркала, дворники, сигнал, руль',at:[64,48],d:['Перед глазами нет трещин','Зеркала целые и настроены','Дворники и омыватель работают, сигнал слышно','Руль без большого люфта']},
+  {id:'emerg',g:'cab',t:'Огнетушитель, треугольники, предохранители',at:[76,40],d:['Огнетушитель закреплён, стрелка в зелёной зоне, рейтинг от 5 B:C','Три аварийных треугольника','Запасные предохранители каждого номинала']},
+  {id:'docs',g:'cab',t:'Документы и ELD',at:[76,56],d:['Registration и страховка на трак и трейлер','Medical card, lease, permits','Годовая инспекция не просрочена','ELD подключён, статус верный']},
+  {id:'flight',g:'left',t:'Свет спереди',p:1,at:[7,48],d:['Включи фары и аварийку, потом обходи','Ближний, дальний, поворотники','Габариты на крыше']},
+  {id:'w_lf',g:'left',t:'Левое переднее колесо',p:1,at:[36,72],f:['Давление, если мерил','psi'],d:['Протектор от 4/32″, износ ровный','Нет порезов, грыж и торчащего корда','Гайки на месте, без ржавых потёков']},
+  {id:'under',g:'left',t:'Под траком: подвеска, выхлоп, шланги',at:[66,74],d:['Рессоры и амортизаторы целые, ничего не висит','Тормозные шланги не трутся и сухие','Нет свежих подтёков масла и топлива']},
+  {id:'w_ld',g:'left',t:'Левая спарка',p:1,at:[104,76],f:['Давление, если мерил','psi'],d:['Проверь оба колеса, внутреннее тоже','Протектор от 2/32″, боковины целые','Между колёсами нет камней','Гайки на месте']},
+  {id:'coup',g:'hitch',m:'t',t:'Замок на шаре',p:1,at:[104,48],d:['Каплер сел на шар до конца','Защёлка закрыта, палец (pin) вставлен']},
+  {id:'chain',g:'hitch',m:'t',t:'Цепи, breakaway, вилка 7-pin',p:1,at:[118,58],d:['Обе цепи пристёгнуты, крюки закрыты','Тросик breakaway пристёгнут к траку отдельно, не к цепям','Вилка сидит плотно, провод не натянут и не трётся']},
+  {id:'brkw',g:'hitch',m:'t',t:'Батарейка breakaway и домкраты',at:[128,40],d:['Батарейка заряжена: кнопка TEST или индикатор','Домкраты подняты до конца, ручки закреплены']},
+  {id:'c_l',g:'tl',m:'l',t:'Крепление груза слева',p:1,at:[196,80],d:['Стрэпы и цепи натянуты, не порваны и не перекручены','На острых кромках стоят уголки','Крюки сидят в карманах, хвосты убраны']},
+  {id:'w_t1',g:'tl',m:'t',t:'Трейлер слева, передняя ось',p:1,at:[266,81],f:['Давление, если мерил','psi'],d:['Протектор от 2/32″, боковина целая','Гайки на месте, диск без трещин','Ступица сухая и не горячая']},
+  {id:'w_t2',g:'tl',m:'t',t:'Трейлер слева, задняя ось',p:1,at:[288,81],f:['Давление, если мерил','psi'],d:['Протектор от 2/32″, боковина целая','Гайки на месте, диск без трещин','Ступица сухая и не горячая']},
+  {id:'frame',g:'tl',m:'t',t:'Рама, палуба, рессоры, маркеры',at:[232,48],d:['Нет трещин по сварке','Доски целые, рессоры и серьги на месте','Боковые маркеры горят, светоотражающая лента чистая']},
+  {id:'rlight',g:'rear',t:'Свет сзади и номер',p:1,at:[353,60],d:['Габариты, поворотники, стопы','Стопы: попроси кого-нибудь нажать педаль или посмотри отражение в стене','Номер чистый и читается']},
+  {id:'ramp',g:'rear',m:'t',t:'Рампы и запаска',at:[353,36],d:['Рампы закрыты и заперты','Запаска накачана и закреплена','На палубе нет ничего незакреплённого']},
+  {id:'w_t3',g:'tr',m:'t',t:'Трейлер справа, задняя ось',p:1,at:[288,15],f:['Давление, если мерил','psi'],d:['Протектор от 2/32″, боковина целая','Гайки на месте, диск без трещин','Ступица сухая и не горячая']},
+  {id:'w_t4',g:'tr',m:'t',t:'Трейлер справа, передняя ось',p:1,at:[266,15],f:['Давление, если мерил','psi'],d:['Протектор от 2/32″, боковина целая','Гайки на месте, диск без трещин','Ступица сухая и не горячая']},
+  {id:'c_r',g:'tr',m:'l',t:'Крепление груза справа',p:1,at:[196,16],d:['Стрэпы и цепи натянуты, не порваны и не перекручены','Груз не сместился, брезент не хлопает','Высота и ширина в пределах, если надо, флажки и баннеры']},
+  {id:'w_rd',g:'right',t:'Правая спарка',p:1,at:[104,20],f:['Давление, если мерил','psi'],d:['Проверь оба колеса, внутреннее тоже','Протектор от 2/32″, боковины целые','Между колёсами нет камней','Гайки на месте']},
+  {id:'w_rf',g:'right',t:'Правое переднее колесо',p:1,at:[36,24],f:['Давление, если мерил','psi'],d:['Протектор от 4/32″, износ ровный','Нет порезов, грыж и торчащего корда','Гайки на месте, без ржавых потёков']},
+  {id:'roll',g:'go',t:'Проверка на ходу',at:[45,48],d:['Тронься и мягко нажми тормоз: не тянет в сторону','Рычажком контроллера притормози одним трейлером','Ничего не стучит и не скрипит']}
+];
+const CARGO=[
+  {id:'c_l',g:'tl',t:'Крепление груза слева',p:1,at:[196,80],d:['Подтяни стрэпы и цепи: после первых миль они слабеют','Груз не сместился']},
+  {id:'r_hub',g:'rear',t:'Колёса и ступицы трейлера',at:[277,81],d:['Рукой у ступиц: одна горячее остальных? Проблема с подшипником или тормозом','Шины не спустили, боковины целые']},
+  {id:'c_r',g:'tr',t:'Крепление груза справа',p:1,at:[196,16],d:['Подтяни стрэпы и цепи','Уголки на месте, хвосты не болтаются']}
+];
+const BY={};LIST.forEach(i=>BY[i.id]=i);CARGO.forEach(i=>{if(!BY[i.id])BY[i.id]=i;});
+const MODE={load:'С грузом',empty:'Пустой трейлер',bob:'Без трейлера'};
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MONG=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const MONF=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const MONS=['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+const WD=['вс','пн','вт','ср','чт','пт','сб'],WDF=['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+const z2=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+z2(d.getMonth()+1)+'-'+z2(d.getDate());
+const dOf=s=>{const a=s.split('-');return new Date(+a[0],a[1]-1,+a[2],12);};
+const today=()=>iso(new Date());
+const addD=(s,n)=>{const d=dOf(s);d.setDate(d.getDate()+n);return iso(d);};
+const hm=t=>{const d=new Date(t);return d.getHours()+':'+z2(d.getMinutes());};
+const dS=s=>{const d=dOf(s);return d.getDate()+' '+MONS[d.getMonth()]+(d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():'');};
+const dL=s=>{const d=dOf(s);return d.getDate()+' '+MONG[d.getMonth()]+(d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():'');};
+const pl=(n,a,b,c)=>{const m=n%100,k=n%10;return n+' '+(m>10&&m<20?c:k===1?a:k>1&&k<5?b:c);};
+const nProb=n=>pl(n,'проблема','проблемы','проблем'),nPh=n=>pl(n,'фото','фото','фото');
+const fmt=n=>Number(n).toLocaleString('en-US');
+const dur=(a,b)=>{const m=Math.max(1,Math.round((new Date(b)-new Date(a))/6e4));return m<60?m+' мин':Math.floor(m/60)+' ч '+(m%60?m%60+' мин':'');};
+const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+/* ---------- icons, emblem ---------- */
+const sv=(p,s,w)=>`<svg width="${s||20}" height="${s||20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w||2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const P={cam:'<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/>',
+  ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',bk:'<path d="M15 5l-7 7 7 7"/>',fw:'<path d="M9 5l7 7-7 7"/>',
+  warn:'<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.1"/>',home:'<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+  cal:'<path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4"/>',list:'<path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 1.6-2M4 12l1 1 1.6-2M4 18l1 1 1.6-2"/>',
+  del:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',pdf:'<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/>',key:'<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2"/>',
+  out:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',link:'<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  img:'<path d="M4 5h16v14H4z"/><path d="M4 16l5-5 4 4 3-3 4 4"/><circle cx="15.5" cy="9" r="1.4"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',hist:'<path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4h4"/><path d="M12 8v4.5l3 2"/>',plus:'<path d="M12 5v14M5 12h14"/>'};
+const EMB=`<clipPath id="c"><rect x="256" y="0" width="256" height="512"/></clipPath><path fill="#FFC400" d="M 256 172 C 326 172 378 220 380 292 C 381 336 377 364 372 390 C 380.8 406 390.4 420 397.2 432 C 385.6 436 372 434 362 428 C 348 446 330 456 306 460 L 310 458 L 268 332 L 256 332 L 244 332 L 202 458 L 206 460 C 182 456 164 446 150 428 C 140 434 126.4 436 114.8 432 C 121.6 420 131.2 406 140 390 C 135 364 131 336 132 292 C 134 220 186 172 256 172 Z M 208.1 167.9 L 161.6 76.7 Q 151.6 57.1 164.3 51.1 A 230 230 0 0 1 347.7 51.1 Q 360.4 57.1 350.4 76.7 L 303.9 167.9 L 286.2 162.5 L 268.1 159.6 L 256 159 L 243.9 159.6 L 225.8 162.5 Z"/><path fill="#E3A300" clip-path="url(#c)" d="M 256 172 C 326 172 378 220 380 292 C 381 336 377 364 372 390 C 380.8 406 390.4 420 397.2 432 C 385.6 436 372 434 362 428 C 348 446 330 456 306 460 L 310 458 L 268 332 L 256 332 L 244 332 L 202 458 L 206 460 C 182 456 164 446 150 428 C 140 434 126.4 436 114.8 432 C 121.6 420 131.2 406 140 390 C 135 364 131 336 132 292 C 134 220 186 172 256 172 Z M 208.1 167.9 L 161.6 76.7 Q 151.6 57.1 164.3 51.1 A 230 230 0 0 1 347.7 51.1 Q 360.4 57.1 350.4 76.7 L 303.9 167.9 L 286.2 162.5 L 268.1 159.6 L 256 159 L 243.9 159.6 L 225.8 162.5 Z"/><path fill="#121418" d="M 256 322 L 265 306 L 268 298 L 348 270 Q 360 266 358 280 L 354 300 Q 352 306 344 308 L 275 329 Q 268 331 268 334 L 310 459 L 256 459 L 202 459 L 244 334 Q 244 331 237 329 L 168 308 Q 160 306 158 300 L 154 280 Q 152 266 164 270 L 244 298 L 247 306 L 256 322 Z"/><path fill="#FFC400" d="M 250.7 362 L 261.3 362 L 262.5 377 L 249.5 377 Z M 248.2 394 L 263.8 394 L 265.6 416 L 246.4 416 Z M 245.1 432 L 266.9 432 L 269 459 L 243 459 Z"/><g transform="translate(330 300) rotate(50)"><rect x="86" y="-23" width="108" height="46" rx="18" fill="#121418"/><rect x="90" y="-14" width="92" height="28" rx="11" fill="#FF7043"/><path d="M90 0h92v3a11 11 0 0 1-11 11h-70a11 11 0 0 1-11-11Z" fill="#E0532A"/></g><circle cx="330" cy="300" r="101" fill="#121418"/><path d="M321.6 208.4L338.4 208.4L337.1 222.3L322.9 222.3ZM345.6 209.3L361.8 213.7L357 226.8L343.2 223.1ZM368.5 216.5L383.1 224.9L375 236.3L362.7 229.2ZM388.8 229.3L400.7 241.2L390 250.1L379.9 240ZM405.1 246.9L413.5 261.5L400.8 267.3L393.7 255ZM416.3 268.2L420.7 284.4L406.9 286.8L403.2 273ZM421.6 291.6L421.6 308.4L407.7 307.1L407.7 292.9ZM420.7 315.6L416.3 331.8L403.2 327L406.9 313.2ZM413.5 338.5L405.1 353.1L393.7 345L400.8 332.7ZM400.7 358.8L388.8 370.7L379.9 360L390 349.9ZM383.1 375.1L368.5 383.5L362.7 370.8L375 363.7ZM361.8 386.3L345.6 390.7L343.2 376.9L357 373.2ZM338.4 391.6L321.6 391.6L322.9 377.7L337.1 377.7ZM314.4 390.7L298.2 386.3L303 373.2L316.8 376.9ZM291.5 383.5L276.9 375.1L285 363.7L297.3 370.8ZM271.2 370.7L259.3 358.8L270 349.9L280.1 360ZM254.9 353.1L246.5 338.5L259.2 332.7L266.3 345ZM243.7 331.8L239.3 315.6L253.1 313.2L256.8 327ZM238.4 308.4L238.4 291.6L252.3 292.9L252.3 307.1ZM239.3 284.4L243.7 268.2L256.8 273L253.1 286.8ZM246.5 261.5L254.9 246.9L266.3 255L259.2 267.3ZM259.3 241.2L271.2 229.3L280.1 240L270 250.1ZM276.9 224.9L291.5 216.5L297.3 229.2L285 236.3ZM298.2 213.7L314.4 209.3L316.8 223.1L303 226.8Z" fill="#8A94A6"/><circle cx="330" cy="300" r="84" fill="#5E6778"/><path d="M330 216A84 84 0 0 1 330 384Z" fill="#4C5464"/><circle cx="330" cy="300" r="65" fill="none" stroke="#F1F4F8" stroke-width="7"/><circle cx="330" cy="300" r="59" fill="#121418"/><clipPath id="ln"><circle cx="330" cy="300" r="56"/></clipPath><g clip-path="url(#ln)"><rect x="274" y="244" width="112" height="112" fill="#FFC400"/><rect x="330" y="244" width="56" height="112" fill="#E3A300"/><path d="M258 334L270 302L364 265Q390 257 387 284L380 315Q376 328 360 332L290 352Z" fill="#121418"/><circle cx="337" cy="303" r="16.5" fill="#3DDC97"/><circle cx="337" cy="303" r="6.5" fill="#121418"/></g><path d="M287 285A47 47 0 0 1 315 257" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75"/>`;
+const emblem=k=>`<svg viewBox="104 22 362 446" role="img" aria-label="PTI Gladiator">${EMB.replace(/#c\)/g,'#'+k+'c)').replace(/#ln\)/g,'#'+k+'l)').replace('id="ln"','id="'+k+'l"').replace('id="c"','id="'+k+'c"')}</svg>`;
+
+/* ---------- on the phone: IndexedDB (kv = reports, settings; ph = photos), memory when it is not available ---------- */
+const DB=(()=>{
+  const mem={kv:new Map(),ph:new Map()};let p=null,dead=false;
+  const open=()=>p||(p=new Promise((res,rej)=>{let q;try{q=indexedDB.open('pti_gladiator',1);}catch(e){return rej(e);}
+    q.onupgradeneeded=()=>{q.result.createObjectStore('kv');q.result.createObjectStore('ph',{keyPath:'k'});};
+    q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);q.onblocked=()=>rej(new Error('blocked'));}));
+  async function run(st,mode,f){
+    if(dead)throw new Error('no idb');
+    let db;try{db=await open();}catch(e){dead=true;throw e;}
+    return new Promise((res,rej)=>{const t=db.transaction(st,mode),r=f(t.objectStore(st));t.oncomplete=()=>res(r&&r.result);t.onerror=t.onabort=()=>rej(t.error||new Error('idb'));});
+  }
+  return{
+    async get(st,k){try{const v=await run(st,'readonly',s=>s.get(k));return v===undefined?mem[st].get(k):v;}catch(e){return mem[st].get(k);}},
+    async set(k,v){try{await run('kv','readwrite',s=>s.put(v,k));}catch(e){mem.kv.set(k,v);}},
+    async putPh(o){try{await run('ph','readwrite',s=>s.put(o));mem.ph.delete(o.k);return true;}catch(e){mem.ph.set(o.k,o);return false;}},
+    async del(st,k){mem[st].delete(k);try{await run(st,'readwrite',s=>s.delete(k));}catch(e){}},
+    async allPh(){let a=[];try{a=await run('ph','readonly',s=>s.getAll())||[];}catch(e){}return a.concat([...mem.ph.values()]);}
+  };
+})();
+
+/* ---------- state ---------- */
+let USER=null,REPS=[],SET={},TAB='today',REP=null,WZ=null,MON=today().slice(0,7),DELQ=[],syncSt='ok',pendPh=0,loadedAt=0,oldest='',USE=null;
+const months=new Set();
+const rep=id=>REPS.find(r=>r.id===id);
+const sortReps=()=>REPS.sort((a,b)=>a.started_at<b.started_at?1:-1);
+const kR=()=>'reps_'+USER.id,kS=()=>'set_'+USER.id,kD=()=>'del_'+USER.id;
+let cacheT=0;
+function saveLocal(){if(!USER)return;const k=kR(),lim=addD(today(),-120),d=REPS.filter(r=>r._d||r.day>=lim);clearTimeout(cacheT);DB.set(k,clone(d));}
+function touch(r){r._d=true;r._u=Date.now();saveLocal();schedule();}
+let toastT=0;
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true;},3200);}
+
+/* ---------- checklist = defaults + what the user changed ---------- */
+const own=()=>Array.isArray(SET.own)?SET.own:[];
+const isOff=id=>!!(SET.off&&SET.off[id]);
+const wantPh=i=>SET.ph&&i.id in SET.ph?!!SET.ph[i.id]:!!i.p;
+function fullList(){const o=[];for(const[g]of GR){LIST.forEach(i=>{if(i.g===g)o.push(i);});own().forEach(i=>{if(i.g===g)o.push(i);});}return o;}
+function listFor(kind,mode){
+  if(kind==='cargo')return CARGO;
+  return fullList().filter(i=>!isOff(i.id)&&(mode!=='bob'||(!i.m&&i.g!=='hitch'&&i.g!=='tl'&&i.g!=='tr'))&&(mode==='load'||i.m!=='l'));
+}
+const defOf=i=>BY[i.id]||own().find(o=>o.id===i.id)||{d:[]};
+const hintsOf=(r,i)=>((r.kind==='cargo'&&CARGO.find(c=>c.id===i.id))||defOf(i)).d||[];
+const gName=(g,mode)=>g==='rear'&&mode!=='bob'?'Трейлер: сзади':(GR.find(x=>x[0]===g)||['',''])[1];
+
+/* ---------- reading the journal ---------- */
+const cnt=(r,s)=>r.items.filter(i=>i.st===s).length;
+const phAll=r=>r.items.reduce((a,i)=>a+(i.ph||[]).length,0);
+const ptiOn=d=>REPS.filter(r=>r.kind==='pti'&&r.day===d);
+function dayState(d){const a=ptiOn(d);if(!a.length)return'';const done=a.filter(r=>r.status==='done');if(!done.length)return'draft';return done.some(r=>cnt(r,'bad'))?'bad':'ok';}
+/* problems still open: the last word on each step wins (bad opens, "ok" on a later inspection or "fixed" closes) */
+function problems(){
+  const open=new Map(),closed=[];
+  for(const r of [...REPS].reverse())for(const i of r.items){
+    if(i.st==='bad'){
+      const was=open.get(i.id);
+      if(i.fix){if(was)open.delete(i.id);closed.push({r,i,since:was?was.since:r.day,at:i.fix.at,note:i.fix.note||''});}
+      else open.set(i.id,{r,i,since:was?was.since:r.day});
+    }else if(i.st==='ok'&&open.has(i.id)){const o=open.get(i.id);open.delete(i.id);closed.push({r:o.r,i:o.i,since:o.since,at:i.at||r.started_at,note:'проверено на следующем PTI'});}
+  }
+  return{open:[...open.values()].reverse(),closed:closed.reverse()};
+}
+function prevOf(r,id,test){for(const q of REPS){if(q.id===r.id||q.started_at>=r.started_at)continue;const i=q.items.find(x=>x.id===id);if(i&&test(i))return{r:q,i};}return null;}
+function streak(){let d=today(),n=0;const ok=x=>{const s=dayState(x);return s==='ok'||s==='bad';};if(!ok(d))d=addD(d,-1);while(ok(d)){n++;d=addD(d,-1);}return n;}
+
+/* ---------- cloud ---------- */
+const sb=(()=>{try{return window.supabase&&window.supabase.createClient?window.supabase.createClient(CFG.url,CFG.key):null;}catch(e){return null;}})();
+const isNet=e=>/fetch|network|load failed|timeout|abort|offline|connection/i.test(String((e&&(e.message||e.details))||e||''));
+const syncText=()=>syncSt==='ok'?'Всё сохранено в облаке':pendPh?`${nPh(pendPh)} ${pendPh===1?'ждёт':'ждут'} загрузки, пока лежат в телефоне`:syncSt==='off'?'Нет связи, всё сохранено в телефоне':'Сохраняю…';
+function setSync(st){syncSt=st;const el=$('#sync');if(!el)return;el.className='sync'+(st==='ok'?'':st==='off'?' off':' pend');el.title=syncText();el.setAttribute('aria-label',syncText());const w=$('#wz-sync');if(w)w.className=el.className;}
+const COLS='id,day,kind,mode,status,started_at,finished_at,odometer,note,items';
+let pushT=0,pushing=false,again=false;
+function schedule(ms){clearTimeout(pushT);if(syncSt==='ok')setSync('pend');pushT=setTimeout(flush,ms||1200);}
+async function flush(){
+  if(!USER||!sb)return;if(pushing){again=true;return;}
+  pushing=true;const uid=USER.id;let fail=null;
+  try{
+    for(const r of REPS.filter(r=>r._d)){
+      const u=r._u,row={user_id:uid};COLS.split(',').forEach(c=>row[c]=r[c]===undefined?null:r[c]);
+      const q=await sb.from('pti_reports').upsert(row);if(q.error)throw q.error;
+      if(!USER||USER.id!==uid)return;
+      if(r._u===u)r._d=false;
+    }
+    saveLocal();
+    if(SET._d){const u=SET._u,d=clone(SET);delete d._d;delete d._u;const q=await sb.from('pti_settings').upsert({user_id:uid,data:d});if(q.error)throw q.error;if(SET._u===u)SET._d=false;DB.set(kS(),clone(SET));}
+    if(DELQ.length){const a=DELQ.slice(0,100),q=await sb.storage.from(CFG.bucket).remove(a);if(q.error)throw q.error;DELQ=DELQ.filter(p=>!a.includes(p));DB.set(kD(),DELQ);if(DELQ.length)again=true;}
+    const ph=(await DB.allPh()).filter(o=>o.uid===uid&&!o.up).sort((a,b)=>a.at-b.at);pendPh=ph.length;
+    for(const o of ph){
+      const base=uid+'/'+o.rid+'/'+o.k,opt={contentType:'image/jpeg',upsert:true,cacheControl:'31536000'};
+      let q=await sb.storage.from(CFG.bucket).upload(base+'.jpg',o.b,opt);if(q.error)throw q.error;
+      q=await sb.storage.from(CFG.bucket).upload(base+'_t.jpg',o.t,opt);if(q.error)throw q.error;
+      if(!USER||USER.id!==uid)return;
+      if(await DB.get('ph',o.k)){o.up=1;await DB.putPh(o);}else{DELQ.push(base+'.jpg',base+'_t.jpg');DB.set(kD(),DELQ);again=true;}
+      pendPh--;setSync('pend');
+      document.querySelectorAll('[data-cl="'+o.k+'"]').forEach(e=>e.remove());
+    }
+  }catch(e){fail=e;}
+  finally{pushing=false;}
+  if(fail){setSync('off');clearTimeout(pushT);pushT=setTimeout(flush,isNet(fail)?20000:60000);if(!isNet(fail))console.warn('PTI sync',fail);return;}
+  if(again||REPS.some(r=>r._d)){again=false;schedule(300);}else setSync('ok');
+}
+function merge(rows,t0,from,to){
+  const m=new Map(rows.map(r=>[r.id,r]));
+  REPS=REPS.filter(r=>r._d||(r._u||0)>t0||m.has(r.id)||!(r.day>=from&&(!to||r.day<to)));
+  for(const s of rows){s.items=Array.isArray(s.items)?s.items:[];const l=rep(s.id);if(!l)REPS.push(s);else if(!l._d&&!((l._u||0)>t0)){Object.keys(s).forEach(k=>l[k]=s[k]);}}
+  sortReps();saveLocal();
+}
+async function loadCloud(){
+  if(!sb||!USER)return;const uid=USER.id,t0=Date.now(),from=addD(today(),-120).slice(0,7)+'-01';
+  setSync('pend');
+  try{
+    const[a,b]=await Promise.all([sb.from('pti_reports').select(COLS).gte('day',from).order('started_at',{ascending:false}).limit(900),sb.from('pti_settings').select('data').maybeSingle()]);
+    if(a.error)throw a.error;if(b.error)throw b.error;
+    if(!USER||USER.id!==uid)return;
+    merge(a.data||[],t0,from);oldest=from.slice(0,7);loadedAt=Date.now();
+    if(!SET._d&&!((SET._u||0)>t0)){SET=b.data&&b.data.data||{};DB.set(kS(),SET);}
+    flush();
+  }catch(e){setSync('off');schedule(20000);}
+}
+async function loadMonth(m){
+  if(!sb||!USER||!oldest||m>=oldest||months.has(m))return;months.add(m);
+  const d=dOf(m+'-01');d.setMonth(d.getMonth()+1);const to=iso(d).slice(0,8)+'01',t0=Date.now();
+  try{const q=await sb.from('pti_reports').select(COLS).gte('day',m+'-01').lt('day',to).limit(300);if(q.error)throw q.error;merge(q.data||[],t0,m+'-01',to);if(MON===m&&TAB==='log')renderLog();}
+  catch(e){months.delete(m);toast('Нет связи: этот месяц пока не загрузился');}
+}
+
+/* ---------- photos ---------- */
+const urls=new Map();   /* id or id_t -> {u, exp} */
+async function resolve(list,thumb){  /* list of {rid,p}; fills urls */
+  const need=[];
+  for(const x of list){
+    const k=x.p+(thumb?'_t':''),h=urls.get(k);if(h&&h.exp>Date.now())continue;
+    const o=await DB.get('ph',x.p);
+    if(o){urls.set(k,{u:URL.createObjectURL(thumb?o.t:o.b),exp:Infinity});continue;}
+    if(!need.some(n=>n.k===k))need.push({k,path:USER.id+'/'+x.rid+'/'+k+'.jpg'});
+  }
+  if(!need.length||!sb)return;
+  try{const q=await sb.storage.from(CFG.bucket).createSignedUrls(need.map(n=>n.path),3600);
+    (q.data||[]).forEach((s,i)=>{if(s&&s.signedUrl)urls.set(need[i].k,{u:s.signedUrl,exp:Date.now()+33e5});});}catch(e){}
+}
+async function hydrate(){
+  const im=[...document.querySelectorAll('img[data-p]:not([src])')];if(!im.length||!USER)return;
+  for(const th of [true,false]){
+    const a=im.filter(i=>(i.dataset.th==='1')===th);if(!a.length)continue;
+    await resolve(a.map(i=>({rid:i.dataset.r,p:i.dataset.p})),th);
+    a.forEach(i=>{const h=urls.get(i.dataset.p+(th?'_t':''));if(h){i.onerror=()=>{i.removeAttribute('src');const b=i.closest('.ph');if(b)b.classList.add('no');};i.src=h.u;}else{const b=i.closest('.ph');if(b)b.classList.add('no');}});
+  }
+}
+const img=(r,p,th,alt)=>`<img data-r="${r.id}" data-p="${p}"${th?' data-th="1"':''} alt="${esc(alt||'')}">`;
+const thumb=(r,i,p)=>`<button class="ph" data-view="${r.id}|${i.id}|${p.p}" aria-label="Открыть фото: ${esc(i.t)}">${img(r,p.p,1,i.t)}</button>`;
+async function decode(file){
+  try{return await createImageBitmap(file,{imageOrientation:'from-image'});}
+  catch(e){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{res(im);setTimeout(()=>URL.revokeObjectURL(u),2000);};im.onerror=()=>rej(new Error('decode'));im.src=u;});}
+}
+function shrink(src,max,q,stamp){
+  const w=src.width||src.naturalWidth,h=src.height||src.naturalHeight,k=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));
+  const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(src,0,0,c.width,c.height);
+  if(stamp){const f=Math.max(15,Math.round(Math.min(c.width,c.height)*.03));x.font='600 '+f+'px Barlow, sans-serif';const tw=x.measureText(stamp).width;x.fillStyle='rgba(0,0,0,.55)';x.fillRect(0,c.height-f*1.9,tw+f*1.4,f*1.9);x.fillStyle='#fff';x.textBaseline='middle';x.fillText(stamp,f*.7,c.height-f*.92);}
+  return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('blob')),'image/jpeg',q));
+}
+let shotFor=null,busy=0;
+function shoot(gal){const r=WZ&&rep(WZ.rid),i=r&&r.items[WZ.i];if(!i)return;shotFor={rid:r.id,id:i.id};saveLocal();const f=$(gal?'#gal':'#cam');f.value='';f.click();}
+async function gotFiles(files,cam){
+  const to=shotFor;if(!to||!files.length)return;
+  busy++;renderWz();
+  for(const file of [...files].slice(0,6)){
+    try{
+      const r=rep(to.rid),i=r&&r.items.find(x=>x.id===to.id);if(!i)break;
+      const now=new Date(),src=await decode(file),st=cam?`${z2(now.getDate())}.${z2(now.getMonth()+1)}.${now.getFullYear()} ${z2(now.getHours())}:${z2(now.getMinutes())} · ${i.t}`:'';
+      const b=await shrink(src,1600,.72,st),t=await shrink(src,360,.66,'');if(src.close)src.close();
+      const k=uuid().replace(/-/g,'').slice(0,16);
+      await DB.putPh({k,uid:USER.id,rid:r.id,b,t,up:0,at:Date.now()});pendPh++;
+      const cur=rep(to.rid);const ci=cur&&cur.items.find(x=>x.id===to.id);if(!ci)break;
+      const p={p:k,at:now.toISOString()};if(!cam)p.g=1;ci.ph=(ci.ph||[]).concat(p);touch(cur);
+    }catch(e){toast('Не получилось прочитать это фото, сними ещё раз');}
+  }
+  busy--;if(WZ)renderWz(true);
+}
+$('#cam').addEventListener('change',e=>gotFiles(e.target.files,true));
+$('#gal').addEventListener('change',e=>gotFiles(e.target.files,false));
+async function dropPhoto(r,i,pid){
+  i.ph=(i.ph||[]).filter(p=>p.p!==pid);const o=await DB.get('ph',pid);await DB.del('ph',pid);
+  if(!o||o.up){const b=USER.id+'/'+r.id+'/'+pid;DELQ.push(b+'.jpg',b+'_t.jpg');DB.set(kD(),DELQ);}else pendPh=Math.max(0,pendPh-1);
+  touch(r);
+}
+async function prune(){const lim=Date.now()-10*864e5;for(const o of await DB.allPh())if(o.up&&o.at<lim)DB.del('ph',o.k);}
+
+/* ---------- rig map: seen from above, front to the left, so the driver's side is at the bottom ---------- */
+const DOT={ok:'#3ddc97',bad:'#ff5a5f',na:'#5b6370'};
+function rigSVG(o){   /* {mode, items, cur, tap, plain} */
+  const bob=o.mode==='bob',S='#4a5262',F='#1f242c';let s='';
+  if(!bob){
+    s+=`<g fill="#0a0c0e" stroke="${S}"><rect x="257" y="17" width="18" height="9" rx="2.5"/><rect x="279" y="17" width="18" height="9" rx="2.5"/><rect x="257" y="70" width="18" height="9" rx="2.5"/><rect x="279" y="70" width="18" height="9" rx="2.5"/></g>
+<rect x="144" y="23" width="202" height="50" rx="2.5" fill="${F}" stroke="${S}"/><path d="M158 23v50M172 23v50M186 23v50M200 23v50M214 23v50M228 23v50M242 23v50M256 23v50M270 23v50M284 23v50M298 23v50M312 23v50" stroke="#2c323c"/><path d="M322 23v50M322 30h24M322 44h24M322 52h24M322 66h24" stroke="${S}" fill="none"/>`;
+    if(o.mode==='load')s+=`<g fill="#2b3340" stroke="#5b6779"><rect x="166" y="28" width="44" height="40" rx="2"/><rect x="214" y="28" width="34" height="40" rx="2"/></g><path d="M176 23v50M200 23v50M224 23v50M239 23v50" stroke="#c99b0a" stroke-width="1.6"/>`;
+  }
+  s+=`<g fill="#0a0c0e" stroke="${S}"><rect x="28" y="24" width="17" height="8" rx="2.5"/><rect x="28" y="64" width="17" height="8" rx="2.5"/><rect x="95" y="19" width="18" height="12" rx="2.5"/><rect x="95" y="65" width="18" height="12" rx="2.5"/></g>
+<path d="M16 29 Q11 31 10 38 V58 Q11 65 16 67 L44 68 H86 Q90 73 96 73 H112 Q118 73 120 68 H126 Q129 68 129 65 V31 Q129 28 126 28 H120 Q118 23 112 23 H96 Q90 23 86 28 H44Z" fill="${F}" stroke="${S}"/>
+<path d="M44 32 L52 35 V61 L44 64 Q41 48 44 32Z" fill="#0d1014" stroke="${S}"/><path d="M52 34H82V62H52Z" fill="#262c36" stroke="${S}"/><path d="M88 32H126V64H88Z" fill="#14171c" stroke="#333a45"/>`;
+  if(!bob)s+=`<path d="M100 43 H120 L146 32 V64 L120 53 H100Z" fill="#2a303a" stroke="${S}"/><circle cx="104" cy="48" r="4" fill="#0d1014" stroke="${S}"/>`;
+  let dots='',top='';
+  if(!o.plain)(o.items||[]).forEach(i=>{const d=(o.cargo&&CARGO.find(c=>c.id===i.id))||BY[i.id];if(!d||!d.at)return;let[x,y]=d.at;
+    if(bob&&i.id==='rlight'){x=134;y=48;}
+    const st=i.st||'',c=DOT[st];
+    const el=(o.tap&&(i.st||o.tap==='wz')?`<circle class="hitp" data-dot="${i.id}" cx="${x}" cy="${y}" r="9" fill="transparent"/>`:'');
+    if(i.id===o.cur)top+=`<circle class="pulse" cx="${x}" cy="${y}" r="9" fill="none" stroke="#ffc400" stroke-width="2"/><circle cx="${x}" cy="${y}" r="5.5" fill="#ffc400" stroke="#0d0f12" stroke-width="1.5"/>`;
+    else dots+=`<circle cx="${x}" cy="${y}" r="${c?3.9:3.3}" fill="${c||'#0d0f12'}" stroke="${c?'#0d0f12':'#8a93a2'}" stroke-width="1.2"/>`+el;});
+  return `<svg class="rig${bob?' bob':''}" viewBox="${bob?'0 10 142 76':'0 7 360 82'}" role="img" aria-label="Схема сцепки сверху: что проверено">${s}${dots}${top}</svg>`;
+}
+
+/* ---------- today ---------- */
+const stIc=st=>st==='ok'?`<span style="color:var(--ok)">${sv(P.ok,20,2.6)}</span>`:st==='bad'?`<span style="color:var(--bad)">${sv(P.warn,20,2.2)}</span>`:`<span style="color:var(--mut)">${sv('<path d="M7 12h10"/>',20,2.4)}</span>`;
+function renderToday(){
+  const td=today(),a=ptiOn(td),done=a.find(r=>r.status==='done'),dr=REPS.find(r=>r.status==='draft'&&r.kind==='pti'),pr=problems().open,el=$('#t-today');
+  const d=dOf(td),head=`<div class="lbl">${WDF[d.getDay()]}, ${d.getDate()} ${MONG[d.getMonth()]}</div>`;
+  let h='';
+  if(dr){const n=dr.items.filter(i=>i.st).length;
+    h=`<div class="card hero"><div class="hd"><div>${head}<div class="ttl">PTI не закончен</div></div><span class="chip warn">${n} из ${dr.items.length}</span></div><p class="sub">Начал ${dr.day===td?'сегодня':dS(dr.day)} в ${hm(dr.started_at)}. ${MODE[dr.mode]}.</p>${rigSVG({mode:dr.mode,items:dr.items})}<button class="btn pri big" data-act="resume" data-id="${dr.id}">Продолжить</button>${dr.day!==td?`<div class="acts" style="margin-top:8px"><button class="btn sm dan" data-confirm="delrep" data-id="${dr.id}">Удалить старый</button><button class="btn sm" data-act="newPti">Начать новый за сегодня</button></div>`:''}</div>`;
+  }else if(done){const b=pr.length;
+    h=`<div class="card hero"><div class="hd"><div>${head}<div class="ttl">PTI сделан</div></div>${b?`<span class="chip bad">${nProb(b)}</span>`:'<span class="chip ok">Всё в порядке</span>'}</div><p class="sub">В ${hm(done.finished_at||done.started_at)}, за ${dur(done.started_at,done.finished_at||done.started_at)}. ${nPh(phAll(done))}. ${MODE[done.mode]}.</p>${rigSVG({mode:done.mode,items:done.items})}
+${pr.some(o=>o.i.sev==='stop')?'<div class="stop"><b>Не выезжать</b>Есть открытая проблема с отметкой «Нельзя ехать», она ниже.</div>':''}<div class="acts" style="margin-top:0"><button class="btn" style="flex:1" data-rep="${done.id}">Открыть отчёт</button><button class="btn" data-act="newPti">Ещё один PTI</button></div></div>`;
+  }else{const m=Store.get('pti_mode')||'load',l=listFor('pti',m);
+    h=`<div class="card hero"><div class="hd"><div>${head}<div class="ttl">PTI ещё не сделан</div></div></div><p class="sub">${pl(l.length,'шаг','шага','шагов')}, из них ${l.filter(wantPh).length} с фото. Один круг вокруг сцепки.</p>${rigSVG({mode:m,items:l.map(i=>({id:i.id}))})}<button class="btn pri big" data-act="newPti">Начать PTI</button></div>`;
+  }
+  const wk=[];for(let k=6;k>=0;k--){const x=addD(td,-k),s=dayState(x),dt=dOf(x);wk.push(`<button class="wd" data-day="${x}"${s?'':' disabled'} aria-label="${dL(x)}: ${s==='ok'?'PTI сделан':s==='bad'?'PTI сделан, есть проблемы':s==='draft'?'PTI не закончен':'PTI нет'}">${WD[dt.getDay()]}<span class="dd ${s}${x===td?' today':''}">${dt.getDate()}</span></button>`);}
+  const sk=streak();
+  h+=`<div class="card"><div class="ch"><div class="lbl">Последние 7 дней</div>${sk>1?`<span class="note">${pl(sk,'день','дня','дней')} подряд</span>`:''}</div><div class="week">${wk.join('')}</div></div>`;
+  if(done&&!dr&&done.mode==='load')h+=cargoCard(td,done);
+  if(pr.length)h+=`<div class="card"><div class="ch"><div class="lbl">Открытые проблемы</div></div>${pr.slice(0,4).map(probRow).join('')}${pr.length>4?`<button class="lnk" data-tab="prob">Все проблемы: ${pr.length}</button>`:''}</div>`;
+  el.innerHTML=h;
+}
+function cargoCard(td,done){
+  const l=REPS.filter(r=>r.kind==='cargo'&&r.day===td),open=l.find(r=>r.status==='draft'),last=l.find(r=>r.status==='done');
+  let t='Первая проверка в пределах первых 50 миль, дальше каждые 3 часа или 150 миль.',late=false;
+  if(last){const m=(Date.now()-new Date(last.finished_at||last.started_at))/6e4;late=m>=180;t=`Последняя в ${hm(last.finished_at||last.started_at)}, ${m<1?'только что':dur(0,m*6e4)+' назад'}. Следующая через 3 часа или 150 миль от неё.`;}
+  return `<div class="card"><div class="ch"><div class="lbl">Груз в пути</div>${late?'<span class="chip warn">Пора проверить</span>':l.length?`<span class="chip">${pl(l.length,'проверка','проверки','проверок')}</span>`:''}</div><p class="note" style="margin:2px 0 10px">${t}</p><button class="btn" style="width:100%" data-act="${open?'resume':'newCargo'}"${open?` data-id="${open.id}"`:''}>${sv(P.cam)}${open?'Продолжить проверку груза':'Проверить крепление'}</button></div>`;
+}
+const probRow=o=>`<div class="row"><span style="color:${o.i.sev==='stop'?'var(--bad)':'var(--warn)'}">${sv(P.warn,20,2.2)}</span><div class="t"><b>${esc(o.i.t)}</b>${o.i.note?`<span class="red">${esc(o.i.note)}</span>`:''}<span>${o.i.sev==='stop'?'Нельзя ехать · ':''}с ${dS(o.since)}</span></div>${(o.i.ph||[]).length?`<div style="width:62px">${thumb(o.r,o.i,o.i.ph[0])}</div>`:''}<button class="btn sm" data-act="fix" data-id="${o.r.id}" data-i="${o.i.id}">Починил</button></div>`;
+
+/* ---------- journal ---------- */
+function repRow(r){const d=dOf(r.day),b=cnt(r,'bad'),c=r.kind==='cargo';
+  return `<button class="jr" data-rep="${r.id}"><span class="d">${d.getDate()}<small>${WD[d.getDay()]}</small></span><span><b>${c?'Проверка груза':'PTI'}${r.status==='draft'?', не закончен':''}</b><span class="m">${hm(r.started_at)}${r.finished_at?' · '+dur(r.started_at,r.finished_at):''} · ${nPh(phAll(r))}</span></span>${r.status==='draft'?'<span class="chip warn">Черновик</span>':b?`<span class="chip bad">${nProb(b)}</span>`:'<span class="chip ok">Ок</span>'}</button>`;}
+function renderLog(){
+  const y=+MON.slice(0,4),m=+MON.slice(5)-1,f=new Date(y,m,1,12),n=new Date(y,m+1,0).getDate(),off=(f.getDay()+6)%7,td=today();
+  const l=REPS.filter(r=>r.day.startsWith(MON)),pt=l.filter(r=>r.kind==='pti'&&r.status==='done'),days=new Set(pt.map(r=>r.day)).size,bad=pt.reduce((a,r)=>a+cnt(r,'bad'),0);
+  let c='';for(let k=0;k<off;k++)c+='<span></span>';
+  for(let k=1;k<=n;k++){const x=MON+'-'+z2(k),s=dayState(x);c+=`<button data-day="${x}"${s?'':' disabled'} aria-label="${dL(x)}"><span class="dd ${s}${x===td?' today':''}${x>td?' fut':''}">${k}</span></button>`;}
+  $('#t-log').innerHTML=`<div class="card"><div class="ch"><button class="iconbtn" data-mon="-1" aria-label="Предыдущий месяц">${sv(P.bk)}</button><h2>${MONF[m]} ${y}</h2><button class="iconbtn" data-mon="1" aria-label="Следующий месяц"${MON>=td.slice(0,7)?' disabled style="opacity:.3"':''}>${sv(P.fw)}</button></div>
+<div class="cal">${['пн','вт','ср','чт','пт','сб','вс'].map(x=>`<span class="h">${x}</span>`).join('')}${c}</div>
+<div class="facts" style="margin-top:14px"><div><b>${days}</b>${pl(days,'день','дня','дней').replace(/^\d+ /,'')} с PTI</div><div><b>${bad}</b>${nProb(bad).replace(/^\d+ /,'')}</div><div><b>${l.reduce((a,r)=>a+phAll(r),0)}</b>фото</div></div></div>
+<div class="card" id="jl">${l.length?l.map(repRow).join(''):'<div class="empty">В этом месяце записей нет.</div>'}</div>`;
+  loadMonth(MON);
+}
+
+/* ---------- report ---------- */
+function renderRep(){
+  const r=rep(REP);if(!r){go('log');return;}
+  const c=r.kind==='cargo',b=cnt(r,'bad'),d=dOf(r.day),none=r.items.filter(i=>!i.st).length;
+  const gs=[];r.items.forEach(i=>{let g=gs.find(x=>x.g===i.g);if(!g)gs.push(g={g:i.g,l:[]});g.l.push(i);});
+  const row=i=>`<div class="ri" id="ri-${esc(i.id)}"><div class="h">${stIc(i.st)}<b>${esc(i.t)}</b><span class="v">${i.val!=null&&i.val!==''?fmt(i.val)+' '+esc(i.u||''):!i.st?'не проверено':i.st==='na'?'пропущено':''}</span></div>${i.st==='bad'?`<div class="nt">${esc(i.note||'Проблема без описания')}<small>${i.sev==='stop'?'Нельзя ехать':'Можно ехать'}${i.fix?' · починено '+dS(iso(new Date(i.fix.at)))+(i.fix.note?': '+esc(i.fix.note):''):''}</small></div>`:''}${(i.ph||[]).length?`<div class="phs">${i.ph.map(p=>thumb(r,i,p)).join('')}</div>`:i.phd?`<div class="note" style="margin-left:29px">Старые фото удалены</div>`:''}</div>`;
+  $('#t-rep').innerHTML=`<div class="rep-h"><button class="iconbtn noprint" data-act="back" aria-label="Назад">${sv(P.bk)}</button><div><h2>${c?'Проверка груза':'PTI'}, ${dL(r.day)}</h2><span class="note">${WDF[d.getDay()]}${USER&&USER.email?' · '+esc(USER.email):''}</span></div></div>
+<div class="stack"><div class="card">${rigSVG({mode:r.mode,items:r.items,tap:1,cargo:c})}
+<div class="facts"><div><b>${hm(r.started_at)}${r.finished_at?'–'+hm(r.finished_at):''}</b>${r.finished_at?dur(r.started_at,r.finished_at):'не закончен'}</div>${r.odometer?`<div><b>${fmt(r.odometer)}</b>миль на одометре</div>`:''}<div><b>${cnt(r,'ok')} из ${r.items.length}</b>в порядке</div><div><b>${phAll(r)}</b>фото</div></div>
+<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${b?`<span class="chip bad">${nProb(b)}</span>`:r.status==='done'?'<span class="chip ok">Без проблем</span>':'<span class="chip warn">Черновик</span>'}${c?'':`<span class="chip">${MODE[r.mode]}</span>`}${none?`<span class="chip warn">Не проверено: ${none}</span>`:''}</div>${r.note?`<p>${esc(r.note)}</p>`:''}</div>
+${b?`<div class="card"><div class="lbl">Проблемы</div>${r.items.filter(i=>i.st==='bad').map(i=>row(i).replace('id="ri-','data-x="')).join('')}</div>`:''}
+${gs.map(g=>`<div class="card"><div class="lbl">${esc(gName(g.g,r.mode))}</div>${g.l.map(row).join('')}</div>`).join('')}
+<div class="acts noprint"><button class="btn" data-act="resume" data-id="${r.id}">${sv(P.edit)}${r.status==='done'?'Дополнить':'Продолжить'}</button><button class="btn" data-act="print">${sv(P.pdf)}PDF</button><span class="sp"></span><button class="btn dan" data-confirm="delrep" data-id="${r.id}">${sv(P.del)}Удалить</button></div></div>`;
+}
+
+/* ---------- problems ---------- */
+function renderProb(){
+  const{open,closed}=problems();
+  $('#t-prob').innerHTML=`<div class="card"><h2>Открытые проблемы</h2>${open.length?open.map(probRow).join(''):'<div class="empty">Открытых проблем нет. Когда отметишь на PTI «Проблема», она появится здесь и будет напоминать о себе на том же шаге, пока не починишь.</div>'}</div>
+${closed.length?`<div class="card"><h2>Починено</h2>${closed.slice(0,40).map(o=>`<div class="row"><span style="color:var(--ok)">${sv(P.ok,20,2.6)}</span><div class="t"><b>${esc(o.i.t)}</b>${o.i.note?`<span>${esc(o.i.note)}</span>`:''}<span>${dS(o.since)} → ${dS(iso(new Date(o.at)))}${o.note?' · '+esc(o.note):''}</span></div>${(o.i.ph||[]).length?`<div style="width:62px">${thumb(o.r,o.i,o.i.ph[0])}</div>`:''}</div>`).join('')}</div>`:''}`;
+}
+function openFix(rid,id){
+  const r=rep(rid),i=r&&r.items.find(x=>x.id===id);if(!i)return;
+  sheet('Починено',`<p class="note">${esc(i.t)}${i.note?': '+esc(i.note):''}</p><form id="fixf" data-id="${rid}" data-i="${esc(id)}"><label class="fld" style="margin-top:8px"><span>Что сделал (можно оставить пустым)</span><textarea id="fx-n" maxlength="300" placeholder="Например: поменял колесо, $180"></textarea></label><div class="acts"><span class="sp"></span><button type="button" class="btn" data-close>Отмена</button><button class="btn okb" type="submit">Починено</button></div></form>`);
+}
+
+/* ---------- checklist settings ---------- */
+const saveSet=()=>{SET._d=true;SET._u=Date.now();DB.set(kS(),clone(SET));schedule();};
+function renderList(){
+  const all=fullList(),on=all.filter(i=>!isOff(i.id));
+  $('#t-list').innerHTML=`<div class="card"><h2>Что проверяем</h2><p class="note">${pl(on.length,'шаг','шага','шагов')} включено, ${on.filter(wantPh).length} с фото. Камера: просить фото на этом шаге. Переключатель: показывать шаг или нет. Прошлые записи не меняются.</p><button class="btn" data-act="ownNew">${sv(P.plus)}Свой шаг</button></div>
+${GR.map(([g,n])=>{const l=all.filter(i=>i.g===g);return l.length?`<div class="card"><div class="lbl">${esc(n)}</div>${l.map(i=>{const o=own().includes(i),off=isOff(i.id),p=wantPh(i);return `<div class="li${off?' off':''}">${o?`<button class="n" data-act="ownEdit" data-id="${i.id}">${esc(i.t)}</button>`:`<span class="n">${esc(i.t)}</span>`}<button class="cam" data-act="setPh" data-id="${i.id}" aria-pressed="${p}" aria-label="Фото на шаге «${esc(i.t)}»">${sv(P.cam)}</button><button class="sw" role="switch" data-act="setOn" data-id="${i.id}" aria-checked="${!off}" aria-label="Показывать шаг «${esc(i.t)}»"></button></div>`;}).join('')}</div>`:'';}).join('')}
+<div class="card" id="use">${useHTML()}</div>`;
+  loadUse();
+}
+const mb=n=>n<1e6?Math.round(n/1e3)+' КБ':n<1e8?(n/1e6).toFixed(1)+' МБ':Math.round(n/1e6)+' МБ';
+const useHTML=()=>`<div class="lbl">Место под фото</div>${USE?`<div class="bar"><i style="width:${Math.max(1,Math.min(100,USE.bytes/1e7))}%"></i></div><p class="note" style="margin-top:0">Занято ${mb(USE.bytes)} из 1 ГБ бесплатного облака. Один PTI занимает примерно 3–5 МБ.</p>`:'<p class="note">Считаю…</p>'}<button class="btn sm dan" data-confirm="oldph">Удалить фото старше 6 месяцев</button>`;
+async function loadUse(){if(!sb)return;try{const q=await sb.rpc('pti_photo_usage');if(q.error)throw q.error;const d=Array.isArray(q.data)?q.data[0]:q.data;USE={bytes:+d.bytes||0};const u=$('#use');if(u&&TAB==='list')u.innerHTML=useHTML();}catch(e){const u=$('#use');if(u&&!USE)u.querySelector('p').textContent='Нет связи, размер посмотрю позже.';}}
+async function dropOld(){
+  const lim=addD(today(),-183);let n=0;
+  try{
+    for(let at=0;;at+=50){
+      const q=await sb.from('pti_reports').select(COLS).lt('day',lim).order('started_at').order('id').range(at,at+49);if(q.error)throw q.error;if(!q.data.length)break;
+      for(const r of q.data){
+        if(!phAll(r))continue;const f=[];r.items.forEach(i=>{if((i.ph||[]).length){i.ph.forEach(p=>f.push(USER.id+'/'+r.id+'/'+p.p+'.jpg',USER.id+'/'+r.id+'/'+p.p+'_t.jpg'));n+=i.ph.length;i.phd=i.ph.length;i.ph=[];}});
+        const d=await sb.storage.from(CFG.bucket).remove(f);if(d.error)throw d.error;
+        const u=await sb.from('pti_reports').update({items:r.items}).eq('id',r.id);if(u.error)throw u.error;
+        const l=rep(r.id);if(l)l.items=r.items;
+      }
+    }
+    toast(n?`Удалено: ${nPh(n)}. Записи остались.`:'Фото старше 6 месяцев нет');
+  }catch(e){toast(isNet(e)?'Нет связи, попробуй позже':'Не получилось удалить: '+(e.message||e));}
+  saveLocal();loadUse();
+}
+function openOwn(id){
+  const o=id?own().find(x=>x.id===id):null;
+  sheet(o?'Свой шаг':'Новый шаг',`<form id="ownf" data-id="${o?o.id:''}" class="stack" style="margin-top:12px"><label class="fld"><span>Что проверить</span><input id="ow-t" maxlength="70" value="${o?esc(o.t):''}" placeholder="Например: холодильник 12V"></label><label class="fld"><span>Где на обходе</span><select id="ow-g">${GR.map(([g,n])=>`<option value="${g}"${o&&o.g===g?' selected':''}>${n}</option>`).join('')}</select></label><label class="fld"><span>Подсказки, каждая с новой строки</span><textarea id="ow-d" maxlength="500">${o?esc((o.d||[]).join('\n')):''}</textarea></label><label style="display:flex;gap:10px;align-items:center;min-height:40px"><input type="checkbox" id="ow-p"${!o||o.p?' checked':''}>Просить фото</label><div class="msg err" id="ow-e" role="alert"></div><div class="acts" style="margin-top:0">${o?`<button type="button" class="btn dan" data-confirm="ownDel" data-id="${o.id}">Удалить</button>`:''}<span class="sp"></span><button type="button" class="btn" data-close>Отмена</button><button class="btn pri" type="submit">Сохранить</button></div></form>`);
+}
+
+/* ---------- step by step ---------- */
+function start(kind,mode){
+  const l=listFor(kind,mode),now=new Date();
+  const r={id:uuid(),day:iso(now),kind,mode,status:'draft',started_at:now.toISOString(),finished_at:null,odometer:null,note:'',
+    items:l.map(i=>{const o={id:i.id,g:i.g,t:i.t,st:'',ph:[]};if(kind==='cargo'?i.p:wantPh(i))o.p=1;if(i.f){o.f=i.f[0];o.u=i.f[1];}return o;})};
+  REPS.push(r);sortReps();touch(r);openWz(r.id,0);
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
+}
+function openWz(id,i){
+  const r=rep(id);if(!r)return;
+  if(i==null){i=r.items.findIndex(x=>!x.st);if(i<0)i=r.items.length;if(r.status==='done')i=r.items.length;}
+  closeSheet();WZ={rid:id,i};document.body.style.overflow='hidden';$('#wz').hidden=false;renderWz();
+}
+function closeWz(){WZ=null;Store.del('pti_wz');document.body.style.overflow='';$('#wz').hidden=true;$('#wz').innerHTML='';render();}
+function wzHead(r,c){return `<div class="wz-t"><div class="wz-b"><button class="iconbtn" data-act="wzBack" aria-label="Предыдущий шаг"${WZ.i===0?' disabled style="opacity:.3"':''}>${sv(P.bk)}</button><div class="c">${c}</div><span class="${$('#sync').className}" id="wz-sync"></span><button class="iconbtn" data-act="wzClose" aria-label="Закрыть, продолжить потом">${sv(P.x)}</button></div><div class="prog" aria-hidden="true">${r.items.map((i,k)=>`<i class="${k===WZ.i?'cur':i.st}"></i>`).join('')}</div></div>`;}
+function renderWz(keep){
+  if(!WZ)return;const r=rep(WZ.rid);if(!r){closeWz();return;}
+  Store.set('pti_wz',JSON.stringify(WZ));
+  if(WZ.i>=r.items.length)return renderSum(r);
+  const i=r.items[WZ.i],c=r.kind==='cargo',ph=i.ph||[],el=$('#wz'),was=c?null:problems().open.find(o=>o.i.id===i.id&&o.r.id!==r.id);
+  const pp=prevOf(r,i.id,x=>(x.ph||[]).length),pv=i.u?prevOf(r,i.id,x=>x.val!=null&&x.val!==''):null,last=ph[ph.length-1],sc=keep&&el.querySelector('.wz-m')?el.querySelector('.wz-m').scrollTop:0;
+  const need=i.p&&!ph.length&&!busy;
+  el.innerHTML=wzHead(r,`Шаг ${WZ.i+1} из ${r.items.length}<small>${esc(gName(i.g,r.mode))}</small>`)+`<div class="wz-m">${rigSVG({mode:r.mode,items:r.items,cur:i.id,tap:'wz',cargo:c})}
+<h1>${esc(i.t)}</h1>
+${was?`<div class="was"><b>Было ${dS(was.since)}:</b> ${esc(was.i.note||'проблема без описания')}. Проверь, починено ли. Нажмёшь «В порядке», и проблема закроется.</div>`:''}
+${i.st==='bad'?`<div class="was" style="border-color:rgba(255,90,95,.45);background:rgba(255,90,95,.1)"><b style="color:var(--bad2)">Проблема${i.sev==='stop'?', нельзя ехать':''}:</b> ${esc(i.note||'без описания')}</div>`:''}
+<ul>${hintsOf(r,i).map(h=>`<li>${esc(h)}</li>`).join('')}</ul>
+${busy?`<div class="shoot" style="cursor:default">Сохраняю фото…</div>`:last?`<div class="big-ph"><button class="z" data-view="${r.id}|${esc(i.id)}|${last.p}" aria-label="Открыть фото">${img(r,last.p,0,i.t)}</button><button class="iconbtn x" data-act="phDel" data-p="${last.p}" aria-label="Удалить фото">${sv(P.del)}</button></div><div class="mini">${ph.slice(0,-1).map(p=>`<div style="width:64px">${thumb(r,i,p)}</div>`).join('')}<button class="btn sm" data-act="shoot">${sv(P.cam,18)}Ещё фото</button><button class="btn sm" data-act="gallery">${sv(P.img,18)}Из галереи</button></div>`
+  :i.p?`<button class="shoot" data-act="shoot">${sv(P.cam,40,1.7)}Нажми, чтобы сфоткать</button><div class="mini alt"><button class="lnk" data-act="gallery">Из галереи</button><button class="lnk" data-act="wzOk">В порядке без фото</button><button class="lnk" data-act="wzNa">Пропустить</button></div>`
+  :`<div class="mini" style="margin-top:12px"><button class="btn sm" data-act="shoot">${sv(P.cam,18)}Добавить фото</button><span style="flex:1"></span><button class="lnk" data-act="wzNa">Пропустить</button></div>`}
+${i.u?`<label class="val"><span>${esc(i.f)}${pv?`<br><small>Прошлый раз ${fmt(pv.i.val)} ${esc(i.u)}, ${dS(pv.r.day)}</small>`:''}</span><input id="wz-val" inputmode="numeric" maxlength="8" value="${i.val!=null?esc(i.val):''}" aria-label="${esc(i.f)}"><i>${esc(i.u)}</i></label>`:''}
+${pp?`<button class="prev" data-act="hist" data-id="${esc(i.id)}"><span class="ph">${img(pp.r,pp.i.ph[0].p,1,'')}</span><span><b>Как было ${dS(pp.r.day)}</b>Открыть все прошлые фото этого шага</span></button>`:''}</div>
+<div class="wz-f"><div><button class="btn dan" data-act="wzBad">${sv(P.warn)}Проблема</button>${need?`<button class="btn pri big" data-act="shoot">${sv(P.cam,24)}Сфоткать</button>`:`<button class="btn okb big" data-act="wzOk"${busy?' disabled':''}>${sv(P.ok,24,2.8)}В порядке</button>`}</div></div>`;
+  if(sc)el.querySelector('.wz-m').scrollTop=sc;
+  hydrate();
+}
+function renderSum(r){
+  const no=r.items.filter(i=>!i.st),bad=r.items.filter(i=>i.st==='bad'),nop=r.items.filter(i=>i.p&&i.st==='ok'&&!(i.ph||[]).length),el=$('#wz'),stop=bad.some(i=>i.sev==='stop'&&!i.fix),d=r.status==='done';
+  const jump=(l)=>l.map(i=>`<button class="jr" style="grid-template-columns:20px minmax(0,1fr) 20px" data-step="${esc(i.id)}">${stIc(i.st)}<span><b>${esc(i.t)}</b>${i.note?`<span class="m">${esc(i.note)}</span>`:''}</span>${sv(P.fw,18)}</button>`).join('');
+  el.innerHTML=wzHead(r,`Итог<small>${dur(r.started_at,r.finished_at||new Date())}</small>`)+`<div class="wz-m">${rigSVG({mode:r.mode,items:r.items,tap:'wz',cargo:r.kind==='cargo'})}
+<h1>${stop?'Есть чем заняться до выезда':no.length?'Осталось проверить':bad.length?'Можно ехать, но не забудь починить':r.kind==='cargo'?'Груз проверен':'Всё проверено, можно ехать'}</h1>
+${stop?'<div class="stop"><b>Не выезжать</b>Есть проблема с отметкой «Нельзя ехать». Сначала почини.</div>':''}
+<div class="sum"><div><b style="color:var(--ok)">${cnt(r,'ok')}</b>в порядке</div><div><b${bad.length?' style="color:var(--bad2)"':''}>${bad.length}</b>${nProb(bad.length).replace(/^\d+ /,'')}</div><div><b>${phAll(r)}</b>фото</div></div>
+${no.length?`<div class="card" style="margin-bottom:10px"><div class="lbl">Не проверено</div>${jump(no)}</div>`:''}
+${bad.length?`<div class="card" style="margin-bottom:10px"><div class="lbl">Проблемы</div>${jump(bad)}</div>`:''}
+${nop.length?`<div class="card" style="margin-bottom:10px"><div class="lbl">Без фото</div>${jump(nop)}</div>`:''}
+<label class="fld"><span>Заметка к дню</span><textarea id="wz-note" maxlength="600" placeholder="Необязательно">${esc(r.note)}</textarea></label></div>
+<div class="wz-f"><div style="grid-template-columns:1fr"><button class="btn big ${no.length&&!d?'':'pri'}" data-act="wzDone">${d?'Готово':no.length?`Завершить, пропустив ${no.length}`:r.kind==='cargo'?'Завершить проверку':'Завершить PTI'}</button></div></div>`;
+}
+function readVal(){
+  const r=WZ&&rep(WZ.rid),i=r&&r.items[WZ.i],e=$('#wz-val'),n=$('#wz-note');
+  if(e&&i&&i.u){const s=e.value.replace(/[^\d]/g,'').slice(0,7),v=s?+s:null;if((i.val==null?null:i.val)!==v){i.val=v;if(i.id==='dash')r.odometer=v;touch(r);}}
+  if(n&&r&&r.note!==n.value.trim()){r.note=n.value.trim();touch(r);}
+}
+function mark(st,x){
+  const r=rep(WZ.rid),i=r.items[WZ.i];i.st=st;i.at=new Date().toISOString();
+  if(st!=='bad'){delete i.note;delete i.sev;delete i.fix;}else Object.assign(i,x);
+  touch(r);try{if(navigator.vibrate)navigator.vibrate(st==='bad'?[20,40,20]:12);}catch(e){}
+  if(WZ.one){WZ.one=false;WZ.i=r.items.length;}else WZ.i++;renderWz();
+}
+function openBad(){
+  const r=rep(WZ.rid),i=r.items[WZ.i],w=problems().open.find(o=>o.i.id===i.id&&o.r.id!==r.id),nt=i.note||(w?w.i.note:'')||'',sev=i.sev||(w&&w.i.sev)||'go';
+  sheet('Проблема',`<form id="badf" class="stack" style="margin-top:4px"><p class="note" style="margin:0">${esc(i.t)}</p><textarea id="bd-n" maxlength="400" placeholder="Что не так? Например: порез на боковине, течёт тормозной шланг" aria-label="Что не так">${esc(nt)}</textarea><div class="seg" role="group" aria-label="Можно ли ехать" style="display:grid;grid-template-columns:1fr 1fr"><button type="button" data-sev="go" aria-pressed="${sev!=='stop'}">Можно ехать</button><button type="button" data-sev="stop" aria-pressed="${sev==='stop'}">Нельзя ехать</button></div><p class="note" style="margin:0">Проблема будет висеть в списке и напомнит о себе на следующем PTI, пока не отметишь «Починил».</p><div class="acts" style="margin-top:2px"><span class="sp"></span><button type="button" class="btn" data-close>Отмена</button><button class="btn pri" type="submit">Записать</button></div></form>`);
+  setTimeout(()=>{const t=$('#bd-n');if(t)t.focus();},50);
+}
+function finish(){
+  const r=rep(WZ.rid);readVal();
+  if(r.status!=='done'){r.status='done';r.finished_at=new Date().toISOString();touch(r);schedule(50);toast(r.kind==='cargo'?'Проверка груза записана':'PTI записан в журнал');TAB='today';REP=null;}
+  closeWz();window.scrollTo(0,0);
+}
+
+/* ---------- photo viewer and photo history of a step ---------- */
+let VW=null;
+function view(rid,id,pid){
+  const r=rep(rid);if(!r)return;const l=[];r.items.forEach(i=>(i.ph||[]).forEach(p=>l.push({r,i,p})));
+  const k=l.findIndex(x=>x.p.p===pid);if(k<0)return;VW={l,k};drawVw();
+}
+function drawVw(){
+  const{l,k}=VW,x=l[k],el=$('#vw'),d=new Date(x.p.at);
+  el.innerHTML=`<div class="im">${img(x.r,x.p.p,0,x.i.t)}</div><button class="iconbtn x" data-act="vwX" aria-label="Закрыть">${sv(P.x)}</button><div class="cp"><button class="iconbtn" data-act="vwP" aria-label="Предыдущее фото"${k?'':' disabled style="opacity:.3"'}>${sv(P.bk)}</button><div><b>${esc(x.i.t)}</b><span>${dS(iso(d))}, ${hm(d)}${x.p.g?' · добавлено из галереи':''}${x.i.val!=null&&x.i.val!==''?' · '+fmt(x.i.val)+' '+esc(x.i.u||''):''}${x.i.note?' · '+esc(x.i.note):''}</span></div><button class="iconbtn" data-act="vwN" aria-label="Следующее фото"${k<l.length-1?'':' disabled style="opacity:.3"'}>${sv(P.fw)}</button></div>`;
+  el.hidden=false;hydrate();
+}
+const vwGo=n=>{if(!VW)return;const k=VW.k+n;if(k>=0&&k<VW.l.length){VW.k=k;drawVw();}};
+let tx=null;
+$('#vw').addEventListener('touchstart',e=>{tx=e.touches.length===1&&(!window.visualViewport||visualViewport.scale<1.05)?e.touches[0].clientX:null;},{passive:true});
+$('#vw').addEventListener('touchend',e=>{if(tx===null)return;const d=e.changedTouches[0].clientX-tx;tx=null;if(Math.abs(d)>60)vwGo(d<0?1:-1);},{passive:true});
+function openHist(id){
+  const l=[];for(const r of REPS){const i=r.items.find(x=>x.id===id&&(x.ph||[]).length);if(i)l.push({r,i});if(l.length>=24)break;}
+  sheet(esc(l[0]?l[0].i.t:'Фото'),`<div class="hist">${l.map(x=>`<figure>${thumb(x.r,x.i,x.i.ph[0])}<figcaption><b>${dS(x.r.day)}</b>${x.i.val!=null&&x.i.val!==''?', '+fmt(x.i.val)+' '+esc(x.i.u||''):''}</figcaption></figure>`).join('')}</div>`);
+  hydrate();
+}
+
+/* ---------- sheets, menu ---------- */
+function sheet(t,h){const ov=$('#ov');ov.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"><div class="shh"><h2 id="sh-t">${t}</h2><button type="button" class="iconbtn" data-close aria-label="Закрыть">${sv(P.x)}</button></div>${h}</div>`;ov.hidden=false;}
+function closeSheet(){$('#ov').hidden=true;$('#ov').innerHTML='';}
+function openStart(){
+  const last=Store.get('pti_mode')||'load';
+  sheet('Как едешь?',`<div class="pick">${[['load','Полный обход плюс крепление груза'],['empty','Всё, кроме крепления груза'],['bob','Только трак']].map(([m,d])=>`<button data-start="${m}"${m===last?' class="last"':''}>${rigSVG({mode:m,plain:1})}<span><b>${MODE[m]}</b>${d}</span></button>`).join('')}</div>`);
+}
+function openMenu(){
+  if(!USER)return;
+  sheet('Меню',`<div class="msec"><div class="lbl">Аккаунт</div><p style="margin:4px 0 0;font-weight:600;overflow-wrap:anywhere">${esc(USER.email||'')}</p><p class="note"><span class="${$('#sync').className}" style="display:inline-block;margin-right:6px"></span>${syncText()}. Один аккаунт с OwnerGladiator Hub.</p></div>
+<div class="msec card" style="padding:2px 12px"><div class="menu-list"><button data-act="pass">${sv(P.key)}Сменить пароль</button><button data-act="signOut">${sv(P.out)}Выйти</button></div></div>
+<div class="msec"><div class="lbl">Другие приложения</div><div class="card" style="padding:2px 12px;margin-top:6px"><div class="menu-list"><a href="${CFG.hub}">${sv(P.link)}OwnerGladiator Hub</a><a href="${CFG.weight}">${sv(P.link)}WeightGladiator</a><a href="${CFG.accounting}">${sv(P.link)}Accounting Gladiator</a><a href="${CFG.dispatch}">${sv(P.link)}Dispatch Gladiator</a><a href="${CFG.money}">${sv(P.link)}MoneyGladiator</a><a href="${CFG.ice}">${sv(P.link)}Ice Gladiator</a></div></div></div><div class="ver">PTI Gladiator ${VER}</div>`);
+}
+function openPass(){
+  if(!USER)return;
+  sheet('Новый пароль',`<form id="passform" novalidate><label class="fld" style="margin-top:12px"><span>Новый пароль (минимум 6 символов)</span><input id="np" type="password" autocomplete="new-password"></label><div id="np-msg" class="msg" role="status" style="margin-top:8px"></div><div class="acts"><span class="sp"></span><button type="button" class="btn" data-close>Отмена</button><button type="submit" class="btn pri">Сохранить пароль</button></div></form>`);
+}
+async function passSave(){
+  const v=$('#np').value,m=$('#np-msg');
+  if(v.length<6){m.textContent='Пароль — минимум 6 символов.';m.className='msg err';return;}
+  const r=await sb.auth.updateUser({password:v});
+  if(r.error){m.textContent=authErr(r.error);m.className='msg err';return;}
+  closeSheet();toast('Пароль изменён');
+}
+
+/* ---------- sign-in ---------- */
+let authMode='in',authEmail='';
+function renderAuth(msg,kind){
+  const up=authMode==='up';
+  $('#auth').innerHTML=`<div class="box"><div class="logo">${emblem('a')}<div class="bn">PTI <b>Gladiator</b></div><div class="tagline">Ежедневный PTI по шагам: трак, трейлер, груз. Каждый день с фото остаётся в журнале</div></div><div class="rdash"></div>
+<div class="seg" role="group" aria-label="Вход или регистрация"><button data-act="authMode" data-m="in" aria-pressed="${!up}">Вход</button><button data-act="authMode" data-m="up" aria-pressed="${up}">Регистрация</button></div>
+<form id="auform" class="stack" novalidate>
+<label class="fld"><span>Email</span><input id="au-email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" value="${esc(authEmail)}"></label>
+<label class="fld"><span>${up?'Пароль (минимум 6 символов)':'Пароль'}</span><input id="au-pass" type="password" autocomplete="${up?'new-password':'current-password'}"></label>
+<div id="au-msg" class="msg${kind?' '+kind:''}" role="status">${esc(msg||'')}</div>
+<button class="btn pri" id="au-go" type="submit">${up?'Создать аккаунт':'Войти'}</button></form>
+${up?'':'<button class="btn ghost" data-act="authForgot">Забыли пароль?</button>'}
+<div class="hint">Аккаунт общий с OwnerGladiator Hub: тот же email и пароль.</div></div>`;
+}
+function authMsg(m,kind){const e=$('#au-msg');if(e){e.textContent=m;e.className='msg'+(kind?' '+kind:'');}}
+function authErr(e){
+  const m=String((e&&(e.message||e.error_description||e.error))||e||'');
+  if(/not confirmed/i.test(m))return 'Email ещё не подтверждён — открой письмо со ссылкой.';
+  if(/invalid login|invalid_grant|credentials/i.test(m))return 'Неверный email или пароль.';
+  if(/already registered|already been registered|user_already_exists/i.test(m))return 'Этот email уже зарегистрирован — просто войди. Пароль тот же, что в OwnerGladiator Hub.';
+  if(isNet(m))return 'Нет связи с сервером. Проверь интернет.';
+  return m;
+}
+const siteUrl=()=>location.href.split('#')[0].split('?')[0];
+async function authGo(){
+  if(!sb)return authMsg('Не загрузилась библиотека входа. Проверь интернет и обнови страницу.','err');
+  const em=$('#au-email').value.trim(),pw=$('#au-pass').value;authEmail=em;
+  if(!em||!pw)return authMsg('Введи email и пароль.','err');
+  const btn=$('#au-go');btn.disabled=true;authMsg('Загрузка…');
+  try{
+    if(authMode==='up'){
+      if(pw.length<6){authMsg('Пароль — минимум 6 символов.','err');return;}
+      const u=await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:siteUrl()}});
+      if(u.error){if(/already/i.test(String(u.error.message))){authMode='in';renderAuth(authErr(u.error),'err');}else authMsg(authErr(u.error),'err');return;}
+      if(u.data&&u.data.session){setUser(u.data.session.user);return;}
+      if(u.data&&u.data.user&&Array.isArray(u.data.user.identities)&&!u.data.user.identities.length){authMode='in';renderAuth('Этот email уже зарегистрирован — просто войди.','err');return;}
+      authMode='in';renderAuth(`Письмо отправлено на ${em}. Открой ссылку в нём, потом войди.`,'ok');return;
+    }
+    const r=await sb.auth.signInWithPassword({email:em,password:pw});
+    if(r.error)authMsg(authErr(r.error),'err');else if(r.data&&r.data.session)setUser(r.data.session.user);
+  }catch(e){authMsg(authErr(e),'err');}
+  finally{const b=$('#au-go');if(b)b.disabled=false;}
+}
+async function authForgot(){
+  if(!sb)return;
+  const em=$('#au-email').value.trim();if(!em)return authMsg('Введи email — пришлём ссылку для нового пароля.','err');
+  const r=await sb.auth.resetPasswordForEmail(em,{redirectTo:siteUrl()});
+  authMsg(r.error?authErr(r.error):'Письмо со ссылкой отправлено.',r.error?'err':'ok');
+}
+/* the signed-in user as saved on this phone: lets the app open at once and without signal; the cloud still checks the real session on every request */
+function savedUser(){try{const s=JSON.parse(localStorage.getItem(CFG.tok)||'null'),u=s&&(s.user||(s.currentSession&&s.currentSession.user));return u&&u.id?u:null;}catch(e){return null;}}
+async function setUser(u){
+  if(u&&USER&&USER.id===u.id){USER=u;return;}
+  if(!u){
+    USER=null;REPS=[];SET={};DELQ=[];WZ=null;USE=null;oldest='';months.clear();urls.clear();clearTimeout(pushT);document.body.style.overflow='';
+    ['#wz','#ov','#vw'].forEach(s=>{$(s).hidden=true;$(s).innerHTML='';});authMode='in';$('#app').hidden=true;$('#auth').hidden=false;renderAuth();$('#boot').hidden=true;return;
+  }
+  USER=u;
+  const[a,b,c]=await Promise.all([DB.get('kv',kR()),DB.get('kv',kS()),DB.get('kv',kD())]);
+  if(!USER||USER.id!==u.id)return;
+  REPS=Array.isArray(a)?a:[];SET=b||{};DELQ=Array.isArray(c)?c:[];sortReps();
+  $('#auth').hidden=true;$('#app').hidden=false;go('today');$('#boot').hidden=true;
+  let w=null;try{w=JSON.parse(Store.get('pti_wz')||'null');}catch(e){}
+  if(w&&rep(w.rid)&&rep(w.rid).status==='draft')openWz(w.rid,w.i);
+  await loadCloud();if(USER&&USER.id===u.id){render();if(WZ)softWz();}
+  prune();
+}
+/* data arrived while a step is open: redraw it unless the driver is typing */
+function softWz(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName))return;if($('#ov').hidden)renderWz(true);}
+async function signOut(){
+  await flush();
+  if((pendPh||REPS.some(r=>r._d))&&!signOut.sure){signOut.sure=true;setTimeout(()=>{signOut.sure=false;},6000);toast('Не всё загружено в облако. Нажми «Выйти» ещё раз, если всё равно хочешь выйти.');return;}
+  signOut.sure=false;closeSheet();
+  try{const k=kR();if(!REPS.some(r=>r._d))await DB.del('kv',k);}catch(e){}
+  try{await sb.auth.signOut({scope:'local'});}catch(e){}
+  setUser(null);
+}
+
+/* ---------- screens ---------- */
+const DRAW={today:renderToday,log:renderLog,prob:renderProb,list:renderList,rep:renderRep};
+function renderNav(){
+  const n=problems().open.length,b=(t,i,l,x)=>`<button data-tab="${t}"${TAB===t||(TAB==='rep'&&t==='log')?' aria-current="page"':''}>${sv(P[i],22)}${l}${x||''}</button>`;
+  $('#nav').innerHTML=b('today','home','Сегодня')+b('log','cal','Журнал')+`<button class="plus" data-act="plus" aria-label="Начать или продолжить PTI">${sv(P.cam,27,2.2)}</button>`+b('prob','warn','Проблемы',n?`<span class="bdg">${n}</span>`:'')+b('list','list','Список');
+}
+function render(){if(!USER)return;for(const t in DRAW)$('#t-'+t).hidden=t!==TAB;DRAW[TAB]();renderNav();hydrate();}
+function go(t){TAB=t;if(t!=='rep')REP=null;render();window.scrollTo(0,0);}
+let from='log';
+function openRep(id){if(TAB!=='rep')from=TAB;REP=id;closeSheet();go('rep');}
+function reloadPage(b){if(b)b.classList.add('spin');(async()=>{await Promise.race([flush(),new Promise(r=>setTimeout(r,1500))]);location.reload();})();}
+const ACT={
+  reloadPage,menu:openMenu,pass:openPass,signOut,authForgot,authMode:b=>{const em=$('#au-email');if(em)authEmail=em.value;authMode=b.dataset.m;renderAuth();},
+  newPti:openStart,plus:()=>{const d=REPS.find(r=>r.status==='draft');d?openWz(d.id):openStart();},newCargo:()=>start('cargo','load'),
+  resume:b=>openWz(b.dataset.id),back:()=>go(from),print:()=>window.print(),
+  fix:b=>openFix(b.dataset.id,b.dataset.i),
+  setPh:b=>{const i=fullList().find(x=>x.id===b.dataset.id);SET.ph=SET.ph||{};SET.ph[i.id]=wantPh(i)?0:1;saveSet();renderList();},
+  setOn:b=>{SET.off=SET.off||{};const k=b.dataset.id;if(SET.off[k])delete SET.off[k];else SET.off[k]=1;saveSet();renderList();},
+  ownNew:()=>openOwn(),ownEdit:b=>openOwn(b.dataset.id),
+  shoot:()=>shoot(),gallery:()=>shoot(true),
+  wzOk:()=>{readVal();mark('ok');},wzNa:()=>{readVal();mark('na');},wzBad:()=>{readVal();openBad();},
+  wzBack:()=>{readVal();if(WZ.i>0){WZ.i--;renderWz();}},wzClose:()=>{readVal();closeWz();},wzDone:finish,
+  phDel:async b=>{const r=rep(WZ.rid);await dropPhoto(r,r.items[WZ.i],b.dataset.p);renderWz(true);},
+  hist:b=>{readVal();openHist(b.dataset.id);},vwX:()=>{VW=null;$('#vw').hidden=true;$('#vw').innerHTML='';},vwP:()=>vwGo(-1),vwN:()=>vwGo(1)
+};
+async function delRep(id){
+  const r=rep(id);if(!r)return;
+  if(sb){const q=await sb.from('pti_reports').delete().eq('id',id);if(q.error){toast(isNet(q.error)?'Нет связи, удалить можно только с интернетом':'Не получилось удалить');return;}}
+  r.items.forEach(i=>(i.ph||[]).forEach(p=>{DB.del('ph',p.p);const b=USER.id+'/'+id+'/'+p.p;DELQ.push(b+'.jpg',b+'_t.jpg');}));DB.set(kD(),DELQ);
+  REPS=REPS.filter(x=>x.id!==id);saveLocal();schedule(100);toast('Удалено');go(TAB==='rep'?from:TAB);
+}
+const CONF={delrep:b=>delRep(b.dataset.id),oldph:()=>dropOld(),ownDel:b=>{SET.own=own().filter(o=>o.id!==b.dataset.id);saveSet();closeSheet();renderList();}};
+const armed=new Map();
+document.addEventListener('click',e=>{
+  const dot=e.target.closest('[data-dot]');
+  if(dot){const id=dot.dataset.dot;if(WZ&&!$('#wz').hidden){const k=rep(WZ.rid).items.findIndex(i=>i.id===id);if(k>=0){readVal();WZ.i=k;renderWz();}}else{const el=document.getElementById('ri-'+id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}return;}
+  const b=e.target.closest('button');if(!b){if(e.target.id==='ov')closeSheet();return;}
+  const ds=b.dataset;
+  if(ds.confirm){
+    if(!armed.has(b)){const h=b.innerHTML;armed.set(b,h);b.textContent='Точно удалить?';setTimeout(()=>{if(armed.has(b)){b.innerHTML=h;armed.delete(b);}},3500);return;}
+    armed.delete(b);b.disabled=true;Promise.resolve(CONF[ds.confirm](b)).finally(()=>{b.disabled=false;});return;
+  }
+  if(ds.close!==undefined){closeSheet();return;}
+  if(ds.tab){closeSheet();go(ds.tab);return;}
+  if(ds.act){ACT[ds.act](b);return;}
+  if(ds.rep){openRep(ds.rep);return;}
+  if(ds.day){const a=REPS.filter(r=>r.day===ds.day),p=a.filter(r=>r.kind==='pti');if(p.length===1&&a.length===1)openRep(p[0].id);else if(a.length)sheet(dL(ds.day),`<div style="margin-top:6px">${a.map(repRow).join('')}</div>`);return;}
+  if(ds.mon){const d=dOf(MON+'-01');d.setMonth(d.getMonth()+ +ds.mon);MON=iso(d).slice(0,7);renderLog();return;}
+  if(ds.start){Store.set('pti_mode',ds.start);start('pti',ds.start);return;}
+  if(ds.sev){b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));return;}
+  if(ds.step){readVal();const r=rep(WZ.rid);WZ.i=r.items.findIndex(i=>i.id===ds.step);WZ.one=true;renderWz();return;}
+  if(ds.view){const a=ds.view.split('|');view(a[0],a[1],a[2]);}
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target;
+  if(f.id==='auform')authGo();
+  else if(f.id==='passform')passSave();
+  else if(f.id==='badf'){const n=$('#bd-n').value.trim(),s=f.querySelector('[data-sev][aria-pressed=true]').dataset.sev;closeSheet();mark('bad',{note:n,sev:s});}
+  else if(f.id==='fixf'){const r=rep(f.dataset.id),i=r&&r.items.find(x=>x.id===f.dataset.i);if(i){i.fix={at:new Date().toISOString(),note:$('#fx-n').value.trim()};touch(r);}closeSheet();render();toast('Отмечено: починено');}
+  else if(f.id==='ownf'){
+    const t=$('#ow-t').value.trim();if(!t){$('#ow-e').textContent='Напиши, что проверить.';return;}
+    const o={id:f.dataset.id||'own_'+uuid().slice(0,8),g:$('#ow-g').value,t,d:$('#ow-d').value.split('\n').map(x=>x.trim()).filter(Boolean),p:$('#ow-p').checked?1:0};
+    const l=own().slice(),k=l.findIndex(x=>x.id===o.id);if(k>=0)l[k]=o;else l.push(o);SET.own=l;if(SET.ph)delete SET.ph[o.id];saveSet();closeSheet();renderList();
+  }
+});
+document.addEventListener('change',e=>{if(e.target.id==='wz-val'||e.target.id==='wz-note')readVal();});
+document.addEventListener('keydown',e=>{
+  if(!$('#vw').hidden){if(e.key==='Escape')ACT.vwX();if(e.key==='ArrowLeft')vwGo(-1);if(e.key==='ArrowRight')vwGo(1);return;}
+  if(e.key==='Escape'&&!$('#ov').hidden)closeSheet();
+});
+window.addEventListener('online',()=>{if(USER)loadCloud().then(()=>{if(!WZ&&$('#ov').hidden)render();});});
+let shownDay=today();
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||!USER)return;
+  if(Date.now()-loadedAt>60000)loadCloud().then(()=>{if(!WZ&&$('#ov').hidden&&$('#vw').hidden)render();});else flush();
+  if(shownDay!==today()){shownDay=today();MON=shownDay.slice(0,7);if(!WZ&&TAB!=='rep')render();}
+});
+
+function init(){
+  $('#boot-emb').innerHTML=emblem('b');$('#hdr-emb').innerHTML=emblem('h');
+  if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+  const su=savedUser();if(su)setUser(su);
+  if(!sb){if(!su){$('#auth').hidden=false;renderAuth('Не загрузилась библиотека входа. Проверь интернет и обнови страницу.','err');$('#boot').hidden=true;}return;}
+  sb.auth.getSession().then(r=>{const s=r&&r.data&&r.data.session;if(s)setUser(s.user);else if(!savedUser())setUser(null);}).catch(()=>{if(!savedUser())setUser(null);});
+  sb.auth.onAuthStateChange((ev,s)=>{
+    // answer right away and work a moment later: the sign-in library must not wait for our own requests
+    setTimeout(()=>{
+      if(ev==='PASSWORD_RECOVERY')setTimeout(openPass,600);
+      if(s&&s.user)setUser(s.user);
+      else if(USER&&(ev==='SIGNED_OUT'||!savedUser()))setUser(null);
+    },0);
+  });
+}
+init();
+}
+</script>
+</body>
+</html>
