@@ -5,7 +5,7 @@ import { tzOf, localDT, wall } from './geo.js';
 import { B, newCard, today } from './cards.js';
 const SIDE = { pu: 'погрузка', de: 'выгрузка' }, AT = { pu: 'на погрузке', de: 'на выгрузке' };
 export const hash = (l) => { let h = 7; for (const c of [l.pickup, l.fromText, l.toText].join('|')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h.toString(36).slice(0, 6); };
-export const dur = (ms) => { const m = Math.floor(ms / 6e4), h = Math.floor(m / 60); return (h ? h + ' ч ' : '') + (m % 60 || !h ? (m % 60) + ' мин' : '').trim(); };
+export const dur = (ms) => { const m = Math.floor(ms / 6e4), h = Math.floor(m / 60); return ((h ? h + ' ч ' : '') + (m % 60 || !h ? (m % 60) + ' мин' : '')).trim(); };
 const geoOf = (l, k) => (k === 'pu' ? l.fromGeo : l.toGeo), placeOf = (l, k) => String((k === 'pu' ? l.fromText : l.toText) || '').trim();
 export async function sideTz(u, l, k) { return (await tzOf(geoOf(l, k))) || u.tz; }
 /* where he is now or goes next: a stop he is at, else the first one not visited yet */

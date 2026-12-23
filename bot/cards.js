@@ -204,7 +204,7 @@ export async function iceNear(line, days = 14, mi = 5) {
 }
 export async function frostFor(u, l, line) {
   const t0 = today(u), a = l.pickup > t0 ? l.pickup : t0, b = (l.delivery || l.pickup) < a ? a : l.delivery; if (daysBetween(t0, a) > 5) return ''; const b2 = daysBetween(t0, b) > 6 ? addDaysISO(t0, 6) : b;
-  const lim = u.settings.frostAt ?? -7, f = await frost(line, a, b2).catch(() => null); if (!f || f.t > lim) return ''; const nm = await nameOf(f.lat, f.lon); return `🥶 По маршруту до <b>${Math.round(f.t)} °C</b>${nm.label ? ' у ' + esc(nm.label) : ''}, ${dm(f.day)}. Залей антигель до того, как въедешь в холод.`;
+  const lim = u.settings.frostAt ?? -7, f = await frost(line, a, b2).catch(() => null); if (!f || f.t > lim) return ''; const nm = await nameOf(f.lat, f.lon); return `🥶 По маршруту до <b>${String(Math.round(f.t)).replace('-', '−')} °C</b>${nm.label ? ' у ' + esc(nm.label) : ''}, ${dm(f.day)}. Залей антигель до того, как въедешь в холод.`;
 }
 /* ---------- statement against the weeks, by the Hub's own rules ---------- */
 export async function checkStatement(u, row) {
