@@ -1290,7 +1290,7 @@ input[type=datetime-local]{-webkit-appearance:none;appearance:none;text-align:le
    Setup
    ========================================================= */
 /* Connection settings live in window.HS_CONFIG at the top of the file */
-var APP_VER='9.0';
+var APP_VER='9.1';
 var CFG=window.HS_CONFIG||{};
 var SUPABASE_URL=String(CFG.SUPABASE_URL||'').trim().replace(/\/+$/,'');
 var SUPABASE_KEY=String(CFG.SUPABASE_KEY||'').trim();
@@ -1424,7 +1424,7 @@ var DICT=[
 ['rp.perdiem','Per Diem (питание в рейсе)','Per Diem (meals on the road)'],['rp.pdDays','{n} дн. × ${r}','{n} d × ${r}'],['rp.ded','Вычитаемо (80%): {a}','Deductible (80%): {a}'],['rp.milesFuel','Пробег и топливо','Miles and fuel'],['rp.milesVal','Всего: {m} mi ({n} нед.)','Total: {m} mi ({n} wk)'],['rp.fuelVal','Топливо: {a}','Fuel: {a}'],['rp.dhNote','Loaded: {a} mi | Deadhead: {b} mi ({p}%)','Loaded: {a} mi | Deadhead: {b} mi ({p}%)'],
 ['rp.ifta','Дизель по штатам за период (IFTA)','Diesel by state for the period (IFTA)'],['rp.noIfta','В периоде нет чеков с заправками по штатам.','No fuel receipts with states in this period.'],['rp.weeks','Недели периода','Weeks in period'],['rp.loads','Реестр рейсов','Load registry'],['rp.gP','Gross за период','Gross, period'],['rp.net','Чистая прибыль','Net profit'],['rp.allMiles','Всего миль','Total miles'],
 ['c.week','Неделя','Week'],['c.clear','Очистить','Clear'],['c.del','Удалить','Delete'],['c.on','Вкл','On'],['c.off','Выкл','Off'],['c.week.n','Неделя #{n}','Week #{n}'],['c.route','Маршрут','Route'],['c.load','Рейс','Load'],
-['sync.saving','☁️ Сохранение…','☁️ Saving…'],['sync.ok','☁️ Синхронизировано','☁️ Synced'],['sync.local','⚠️ Только локально','⚠️ Local only'],
+['sync.saving','☁️ Сохранение…','☁️ Saving…'],['sync.ok','☁️ Синхронизировано','☁️ Synced'],['sync.new','🔄 Неделя обновлена','🔄 Week updated'],['sync.local','⚠️ Только локально','⚠️ Local only'],
 ['t.saved','Сохранено','Saved'],['t.archived','Неделя сохранена в архив','Week archived'],['t.deleted','Неделя удалена','Week deleted'],['t.login','Войдите в аккаунт','Please sign in'],['t.ro','Режим просмотра: изменения отключены','View-only mode: changes are disabled'],['t.err','Ошибка: {e}','Error: {e}'],['t.nodata','Нет данных для экспорта','Nothing to export'],
 ['sh.btn','🔗 Поделиться','🔗 Share'],['sh.title','🔗 Поделиться итогами','🔗 Share this summary'],
 ['sh.sub','Человек откроет ссылку без регистрации и увидит снимок этих итогов на сегодня. Если потом что-то изменишь — создай новую ссылку.','Anyone with the link sees a snapshot of this summary as of now, no sign-up. If you change things later, make a new link.'],
@@ -1735,8 +1735,7 @@ function draftObj(){
 function flushSave(){
  if(!saveT||S.ro||!S.user||!sb)return Promise.resolve();
  clearTimeout(saveT);saveT=null;
- var d=draftObj();if(S.ed)d=Object.assign({},d,S.ed.stash);
- return sb.from('user_drafts').upsert({user_id:S.user.id,updated_at:new Date().toISOString(),draft_json:d},{onConflict:'user_id'});
+ return cloudPut();
 }
 function reloadPage(b){
  if(b){b.classList.add('spin');b.disabled=true;}
@@ -1755,10 +1754,119 @@ function queueSave(){
  var st=$('#sync');st.textContent=t('sync.saving');
  clearTimeout(saveT);
  saveT=setTimeout(async function(){saveT=null;
-  try{var r=await sb.from('user_drafts').upsert({user_id:S.user.id,updated_at:new Date().toISOString(),draft_json:d},{onConflict:'user_id'});if(r.error)throw r.error;if(S.dirty){S.dirty=false;toast(t('of.back'));}offBar();st.textContent=t('sync.ok');setTimeout(function(){st.textContent='';},2000);}
+  try{await cloudPut();if(S.dirty){S.dirty=false;toast(t('of.back'));}offBar();st.textContent=t('sync.ok');setTimeout(function(){st.textContent='';},2000);}
   catch(e){S.dirty=true;offBar();st.textContent=t('sync.local');}
  },800);
 }
+/* ---------------------------------------------------------
+   The week in the cloud can be changed from outside this page: the Telegram bot, a second device.
+   Every save says which cloud version it was made from (S.cloudAt). When the cloud has moved on, the two are
+   merged against the last version both sides knew (S.base) instead of one overwriting the other.
+   --------------------------------------------------------- */
+function mgCanon(v){
+ if(Array.isArray(v))return v.map(mgCanon);
+ if(v&&typeof v==='object'){var o={};Object.keys(v).sort().forEach(function(k){var x=mgCanon(v[k]);if(x===null||x===undefined||x===''||x===0||x===false||(Array.isArray(x)&&!x.length)||(typeof x==='object'&&!Object.keys(x).length))return;o[k]=x;});return o;}
+ if(typeof v==='number')return Math.round(v*1e5)/1e5;return v;
+}
+function mgEq(a,b){return JSON.stringify(mgCanon({v:a}))===JSON.stringify(mgCanon({v:b}));}
+var MG_KEY={
+ loads:function(l){var o=brkSplit({broker:l.broker,loadNo:l.loadNo}),n=noKey(o.loadNo);return n?'n:'+n:(l.fromText||l.toText||num(l.gross)?'r:'+[l.pickup,l.fromText,l.toText].join('|'):'');},
+ partials:function(l){var n=noKey(l.loadNo);return n?'n:'+n:(l.fromText||l.toText||num(l.pay)?'r:'+[l.fromText,l.toText].join('|'):'');},
+ fuelLogs:function(f){return f.code?'c:'+f.code:'f:'+[f.date||'',f.loc||'',num(f.dieselGal),num(f.defGal)].join('|');},
+ expenses:function(e){return'e:'+String(e.name||'').trim().toLowerCase();},
+ incomes:function(e){return e.ref?'x:'+e.ref:'i:'+String(e.name||'').trim().toLowerCase();},
+ extras:function(e){return'x:'+[e.date,String(e.name||'').trim().toLowerCase()].join('|');}
+};
+/* pairs of the same item in two lists: equal ones first, then by key */
+function mgPairs(a,b,key){
+ var A=a.map(function(){return-1;}),used={},i,j;
+ for(i=0;i<a.length;i++)for(j=0;j<b.length;j++)if(!used[j]&&mgEq(a[i],b[j])){A[i]=j;used[j]=1;break;}
+ for(i=0;i<a.length;i++){if(A[i]>=0)continue;var k=key(a[i]);if(!k)continue;for(j=0;j<b.length;j++)if(!used[j]&&key(b[j])===k){A[i]=j;used[j]=1;break;}}
+ return A;
+}
+function mgList(base,mine,theirs,name){
+ var key=MG_KEY[name],bm=mgPairs(base,mine,key),bt=mgPairs(base,theirs,key),mb=mine.map(function(){return-1;}),tb=theirs.map(function(){return-1;}),out=[],i;
+ bm.forEach(function(m,b){if(m>=0)mb[m]=b;});bt.forEach(function(t,b){if(t>=0)tb[t]=b;});
+ var freshT=theirs.map(function(x,t){return t;}).filter(function(t){return tb[t]<0;}),twin={};
+ mine.forEach(function(x,m){if(mb[m]>=0)return;var k=key(x);if(!k)return;for(var q=0;q<freshT.length;q++){if(key(theirs[freshT[q]])===k){twin[m]=freshT[q];freshT.splice(q,1);break;}}});
+ for(i=0;i<mine.length;i++){
+  var b=mb[i];
+  if(b<0){out.push(twin[i]!=null?mgObj({},mine[i],theirs[twin[i]]):mine[i]);continue;}
+  if(bt[b]>=0)out.push(mgObj(base[b],mine[i],theirs[bt[b]]));
+  else if(!mgEq(mine[i],base[b]))out.push(mine[i]);
+ }
+ freshT.forEach(function(t){
+  var x=theirs[t],at=out.length;
+  if(name==='loads'&&x.pickup)while(at>0&&String(out[at-1].pickup||'')>String(x.pickup))at--;
+  out.splice(at,0,x);
+ });
+ return out;
+}
+function mgObj(base,mine,theirs){
+ base=base||{};mine=mine||{};theirs=theirs||{};var o={},ks={};
+ Object.keys(mine).concat(Object.keys(theirs)).forEach(function(k){ks[k]=1;});
+ Object.keys(ks).forEach(function(k){
+  var b=base[k],m=mine[k],t=theirs[k];
+  if(MG_KEY[k]&&Array.isArray(m)&&Array.isArray(t)){o[k]=mgList(Array.isArray(b)?b:[],m,t,k);return;}
+  if((k==='recOk'||k==='tripsEnded'||k==='goals'||k==='det'||k==='pu'||k==='de')&&m&&t&&typeof m==='object'&&typeof t==='object'){o[k]=mgObj(b,m,t);return;}
+  if(mgEq(m,b)){if(t!==undefined)o[k]=t;else if(b===undefined&&m!==undefined)o[k]=m;}else if(m!==undefined)o[k]=m;
+ });
+ return o;
+}
+function merge3(base,mine,theirs){
+ var o=mgObj(base,mine,theirs);
+ /* an empty first row is dropped as soon as there is a real load, and never leaves the week without a row */
+ if(Array.isArray(o.loads)){var real=o.loads.filter(function(l){return!isBlankLoad(l);});if(real.length&&real.length<o.loads.length&&Array.isArray(theirs.loads)&&!theirs.loads.some(isBlankLoad))o.loads=real;if(!o.loads.length)o.loads=(mine.loads||[]).slice(0,1);}
+ o.updatedAt=Date.now();return o;
+}
+function baseKey(){return'hs6_base_'+activeId();}
+function setBase(d,at){S.cloudAt=at||'';S.base=d?JSON.parse(JSON.stringify(d)):null;if(!S.ro&&S.user)SafeStorage.set(baseKey(),JSON.stringify({at:S.cloudAt,d:S.base}));}
+function freshDraft(){var d=draftObj();return S.ed?Object.assign({},d,S.ed.stash):d;}
+/* put a merged draft on the screen; an archived week being edited stays open, its set-aside week is updated */
+function applyMerged(d){
+ if(S.ed){applyExtraKeys(d);S.ed.stash=pickWeek(d);edPersist();}else applyDraft(d);
+ SafeStorage.set(draftKey(),JSON.stringify(d));renderStatic();
+}
+function applyExtraKeys(d){S.tripsEnded=endedClean(d.tripsEnded);S.recOk=d.recOk&&typeof d.recOk==='object'?d.recOk:{};if(Array.isArray(d.extras))S.extras=d.extras.map(function(x){return{id:uid(),name:String(x.name||''),amt:num(x.amt),date:isISO(x.date)?x.date:todayISO()};});}
+var putChain=Promise.resolve();
+function cloudPut(){var p=putChain.then(cloudPut1,cloudPut1);putChain=p.catch(function(){});return p;}
+async function cloudPut1(){
+ var id=S.user&&S.user.id;if(!id||S.ro)return;
+ for(var k=0;k<5;k++){
+  if(!S.user||S.user.id!==id)return;
+  var d=freshDraft(),r;
+  if(S.cloudAt){
+   r=await sb.from('user_drafts').update({updated_at:new Date().toISOString(),draft_json:d}).eq('user_id',id).eq('updated_at',S.cloudAt).select('updated_at');
+   if(r.error)throw r.error;if(r.data&&r.data.length){setBase(d,r.data[0].updated_at);return;}
+  }
+  var q=await sb.from('user_drafts').select('draft_json,updated_at').eq('user_id',id).maybeSingle();if(q.error)throw q.error;
+  if(!q.data){r=await sb.from('user_drafts').upsert({user_id:id,updated_at:new Date().toISOString(),draft_json:d},{onConflict:'user_id'}).select('updated_at');if(r.error)throw r.error;setBase(d,r.data&&r.data[0]&&r.data[0].updated_at);return;}
+  takeCloud(q.data);
+ }
+ throw new Error('busy');
+}
+/* the cloud version is newer than the one this page knows */
+function takeCloud(row){
+ var th=row.draft_json||{},cur=freshDraft(),m=S.base?merge3(S.base,cur,th):cur;
+ setBase(th,row.updated_at);
+ if(!mgEq(Object.assign({},m,{updatedAt:0}),Object.assign({},cur,{updatedAt:0}))){applyMerged(m);toast(t('sync.new'));}
+}
+/* look for changes made elsewhere: when the app comes back to the front and once a minute while it is open */
+var pullBusy=false;
+async function pullDraft(now){
+ if(pullBusy||!sb||!S.user||S.ro||!S.cloudAt||navigator.onLine===false||(document.hidden&&!now))return;
+ var a=document.activeElement;if(!now&&a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
+ pullBusy=true;
+ try{await putChain;var id=S.user.id,r=await sb.from('user_drafts').select('updated_at').eq('user_id',id).maybeSingle();
+  if(r.data&&r.data.updated_at!==S.cloudAt&&S.user&&S.user.id===id){
+   var q=await sb.from('user_drafts').select('draft_json,updated_at').eq('user_id',id).maybeSingle();
+   if(q.data&&S.user&&S.user.id===id){var before=S.base;takeCloud(q.data);if(before&&!mgEq(Object.assign({},freshDraft(),{updatedAt:0}),Object.assign({},S.base,{updatedAt:0})))queueSave();}
+  }}catch(e){}
+ pullBusy=false;
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(pullDraft,300);});
+window.addEventListener('focus',function(){setTimeout(pullDraft,300);});
+setInterval(function(){pullDraft();},60000);
 function applyDraft(d){
  if(!d)return;
  if(d.defaultTemplate){S.template=d.defaultTemplate;SafeStorage.set(tplKey(),JSON.stringify(d.defaultTemplate));}
@@ -2375,6 +2483,7 @@ async function archiveWeek(){
  if(S.ed)return edSave();
  if(!sb||!S.user)return toast(t('t.login'));
  if(navigator.onLine===false)return toast(t('of.arch'),4500);
+ await pullDraft(true);
  if(!confirm(t('wk.confirmArch',{n:S.label||'Week'})))return;
  var r=await sb.from('weekly_reports').insert([weekRow(weekPayload())]);
  if(r.error)return toast(t('t.err',{e:r.error.message}),4000);
@@ -4265,7 +4374,7 @@ async function handleSession(session){
  }else{S.user=null;S.viewId=null;$('#app').hidden=true;$('#auth').hidden=false;}
 }
 async function openProfile(){
- S.ed=null;S.template=null;S.archive=[];S.archLoaded=false;S.recOk={};S.own=owDef();S.ownSet=false;S.detFree=2;S.detRate=50;S.dirty=false;S.tripsEnded={};S.trip='';S.archSel=null;S.extras=[];S.goal=10000;S.goalKind='month';S.goals={};S.goalFrom='';S.goalTo='';S.milesMode='split';S.milesCalc='auto';loadTemplate();resetWeek();
+ S.ed=null;S.template=null;S.archive=[];S.archLoaded=false;S.recOk={};S.own=owDef();S.ownSet=false;S.detFree=2;S.detRate=50;S.dirty=false;S.cloudAt='';S.base=null;S.tripsEnded={};S.trip='';S.archSel=null;S.extras=[];S.goal=10000;S.goalKind='month';S.goals={};S.goalFrom='';S.goalTo='';S.milesMode='split';S.milesCalc='auto';loadTemplate();resetWeek();
  var local=null;try{local=JSON.parse(SafeStorage.get(draftKey())||'null');}catch(e){}
  if(!S.ro&&local)applyDraft(local);
  edResume();
@@ -4275,11 +4384,16 @@ async function openProfile(){
   var who=activeId(),fromCopy=function(){if(S.archLoaded||S.archive.length||S.ro||activeId()!==who)return;var ca=archCached();if(ca&&ca.length){archSet(ca);fillArchiveControls();refresh();if(curPage==='archive')renderRec();}};
   offBar();if(navigator.onLine===false||S.viaCopy)fromCopy();else setTimeout(fromCopy,2500);
   try{var r=await sb.from('user_drafts').select('draft_json,updated_at').eq('user_id',activeId()).maybeSingle();
-   if(r.data&&r.data.draft_json){var cloudT=new Date(r.data.updated_at||0).getTime(),localT=local?num(local.updatedAt):0;if(S.ro||cloudT>=localT||!local){
+   if(r.data&&r.data.draft_json){var cloudT=new Date(r.data.updated_at||0).getTime(),localT=local?num(local.updatedAt):0,kb=null;
+   if(!S.ro&&local){try{kb=JSON.parse(SafeStorage.get(baseKey())||'null');}catch(e){}}
+   /* typed here without a connection while the cloud was changed elsewhere: both are kept */
+   if(kb&&kb.d&&kb.at&&kb.at!==r.data.updated_at&&num(local.updatedAt)!==num(kb.d.updatedAt)){S.base=kb.d;S.cloudAt=kb.at;takeCloud(r.data);S.dirty=true;queueSave();}
+   else if(S.ro||cloudT>=localT||!local){
+    setBase(r.data.draft_json,r.data.updated_at);
     /* a newer cloud draft is the real current week: apply it, then put an unfinished archive edit back on top */
     if(S.ed)applyWeek(S.ed.stash);S.ed=null;applyDraft(r.data.draft_json);if(!S.ro)SafeStorage.set(draftKey(),JSON.stringify(r.data.draft_json));edResume();}
     /* typed without a connection and not sent yet */
-    else if(!S.ed){S.dirty=true;queueSave();}}
+    else{setBase(kb&&kb.at===r.data.updated_at&&kb.d?kb.d:r.data.draft_json,r.data.updated_at);if(!S.ed){S.dirty=true;queueSave();}}}
    else if(r.error&&local)S.dirty=S.dirty||navigator.onLine===false;}catch(e){}
   renderStatic();await loadArchive();offBar();maybeNews();
  }
@@ -4898,7 +5012,7 @@ function init(){
  $('#tp-name').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();tripSave();}});
  evSyncUI();runEval();runWeight();
  if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
- window.__hs={recBuild:recBuild,brkSplit:brkSplit,detCalc:detCalc,detMsg:detMsg,detOut:detOut,rcShow:rcShow,rcForm:rcForm,owCalc:owCalc,evCalc:evCalc,evHist:evHist,evDayAvg:evDayAvg,evMarket:evMarket,REC:REC,NEWS:NEWS,reportData:reportData,buildReportPdf:buildReportPdf,SM:SM,smWeek:smWeek,sumCtx:function(){return SUMCTX;},mapData:mapData,graphRoute:graphRoute,routeFetch:routeFetch,viaCanada:viaCanada,ALB:ALB,RTC:function(){return RTC;},rtKey:rtKey,renderSumMap:renderSumMap,routeParts:routeParts,S:S,EV:EV,CFG_OK:CFG_OK,DB_REF:DB_REF,calcLoadMiles:calcLoadMiles,calcAllMiles:calcAllMiles,afterLoadPlace:afterLoadPlace,renderMap:renderMap,resetWeek:resetWeek,applyDraft:applyDraft,draftObj:draftObj,calc:calc,refresh:refresh,renderStatic:renderStatic,ACT:ACT,resolvePlace:resolvePlace,parseCityState:parseCityState,parseSingleRelay:parseSingleRelay,parseRelayTable:parseRelayTable,relayDate:relayDate,relayCode:relayCode,sortFuel:sortFuel,pushFuel:pushFuel,importFuelText:importFuelText,weekFromPayload:weekFromPayload,weekPayload:weekPayload,weekDays:weekDays,shBuild:shBuild,shMap:shMap,daysUnion:daysUnion,spanDays:spanDays,smLive:smLive,smTripsAll:smTripsAll,tripsAll:tripsAll,tripSheet:tripSheet,fillTripSel:fillTripSel,arEdit:arEdit,edSave:edSave,edCancel:edCancel,loadArchive:loadArchive,openProfile:openProfile,showArchived:showArchived,renderSummary:renderSummary,renderReport:renderReport,go:go,rerender:rerender,handleSession:handleSession,monthOf:monthOf,t:t};
+ window.__hs={merge3:merge3,pullDraft:pullDraft,cloudPut:cloudPut,recBuild:recBuild,brkSplit:brkSplit,detCalc:detCalc,detMsg:detMsg,detOut:detOut,rcShow:rcShow,rcForm:rcForm,owCalc:owCalc,evCalc:evCalc,evHist:evHist,evDayAvg:evDayAvg,evMarket:evMarket,REC:REC,NEWS:NEWS,reportData:reportData,buildReportPdf:buildReportPdf,SM:SM,smWeek:smWeek,sumCtx:function(){return SUMCTX;},mapData:mapData,graphRoute:graphRoute,routeFetch:routeFetch,viaCanada:viaCanada,ALB:ALB,RTC:function(){return RTC;},rtKey:rtKey,renderSumMap:renderSumMap,routeParts:routeParts,S:S,EV:EV,CFG_OK:CFG_OK,DB_REF:DB_REF,calcLoadMiles:calcLoadMiles,calcAllMiles:calcAllMiles,afterLoadPlace:afterLoadPlace,renderMap:renderMap,resetWeek:resetWeek,applyDraft:applyDraft,draftObj:draftObj,calc:calc,refresh:refresh,renderStatic:renderStatic,ACT:ACT,resolvePlace:resolvePlace,parseCityState:parseCityState,parseSingleRelay:parseSingleRelay,parseRelayTable:parseRelayTable,relayDate:relayDate,relayCode:relayCode,sortFuel:sortFuel,pushFuel:pushFuel,importFuelText:importFuelText,weekFromPayload:weekFromPayload,weekPayload:weekPayload,weekDays:weekDays,shBuild:shBuild,shMap:shMap,daysUnion:daysUnion,spanDays:spanDays,smLive:smLive,smTripsAll:smTripsAll,tripsAll:tripsAll,tripSheet:tripSheet,fillTripSel:fillTripSel,arEdit:arEdit,edSave:edSave,edCancel:edCancel,loadArchive:loadArchive,openProfile:openProfile,showArchived:showArchived,renderSummary:renderSummary,renderReport:renderReport,go:go,rerender:rerender,handleSession:handleSession,monthOf:monthOf,t:t};
 }
 init();
 })();
