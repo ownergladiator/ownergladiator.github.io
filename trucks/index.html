@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Ford F-350 или RAM 3500</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f7ebe6);--mut:light-dark(#5d4a45,#c4aea6);--card:light-dark(#fff4f0,#2a201c);--line:light-dark(#dcb9af,#4d3c35);--f:light-dark(#007a99,#3aa6cf);--r:light-dark(#990f3d,#d8466f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",Arial,sans-serif;overflow-x:clip}
+section{padding:clamp(24px,3.5vw,48px) max(5vw,16px)}section>*{max-width:1160px;margin-inline:auto}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;margin:0 auto 12px;letter-spacing:-.02em}
+h2{font-size:clamp(23px,3vw,31px);line-height:1.12;font-weight:800;margin:0 auto 8px;letter-spacing:-.01em}
+h3{font-size:17px;margin:0 0 6px}p{margin:0 0 12px}.lead{font-size:18px;max-width:68ch;margin-inline:0}.wrap>p{max-width:68ch}.mut{color:var(--mut);font-size:14.5px}
+a{color:inherit;text-underline-offset:3px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{padding:9px 6px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}td:not(:first-child),th:not(:first-child){white-space:nowrap}td:first-child,th:first-child{text-align:left;padding-left:0;font-weight:400}th{font-weight:600}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}.F{background:var(--f)}.R{background:var(--r)}
+.scroll{overflow-x:auto}:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.seg{display:flex;flex-wrap:wrap;gap:8px 28px;margin-block:20px}
+fieldset{border:0;padding:0;margin:0}legend{padding:0;font-size:14px;color:var(--mut);margin-bottom:5px}
+.opts{display:flex;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden}
+.opts label{position:relative;min-height:44px;padding:0 15px;display:flex;align-items:center;cursor:pointer;font-weight:600;font-size:15px}
+.opts label+label{border-left:1.5px solid var(--ink)}.opts input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.opts label:has(:checked){background:var(--ink);color:var(--bg)}.opts label:has(:focus-visible){outline:3px solid var(--f);outline-offset:-4px}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 32px;margin-bottom:26px}
+.duo div{border-top:6px solid var(--f);padding-top:10px}.duo div+div{border-color:var(--r)}
+.duo b{display:block;font-size:clamp(32px,6.4vw,66px);line-height:1.02;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.duo span{font-weight:600}.duo small{display:block;color:var(--mut);font-size:14px;margin-top:4px}
+.sc{display:grid;grid-template-columns:minmax(104px,150px) minmax(0,1fr);gap:4px 16px;padding:10px 0;border-top:1px solid var(--line);align-items:center}
+.sc p{margin:0;font-weight:600;line-height:1.25}.sc p small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.bar{white-space:nowrap;display:flex;align-items:center;gap:8px;height:21px;font-size:14.5px;font-variant-numeric:tabular-nums}.bar+.bar{margin-top:2px}
+.bar i{flex:none;display:block;height:17px;border-radius:0 4px 4px 0}.sc.on{box-shadow:inset 0 0 0 2px var(--ink);border-radius:8px;border-color:transparent}.sc{padding-inline:10px}@media(max-width:600px){.sc{grid-template-columns:minmax(0,1fr)}.sc p{display:flex;gap:10px;align-items:baseline}}
+</style>
+<section><div class="wrap">
+<h1 id="h">По заработку почти ничья</h1>
+<p class="lead" id="lead"></p>
+<div class="seg">
+<fieldset><legend>Показывать за</legend><div class="opts"><label><input type="radio" name="per" id="per-w" value="52">неделю</label><label><input type="radio" name="per" id="per-m" value="12" checked>месяц</label><label><input type="radio" name="per" id="per-y" value="1">год</label></div></fieldset>
+<fieldset><legend>Ставки (RPM)</legend><div class="opts"><label><input type="radio" name="drop" id="drop-0" value="0" checked>как сейчас</label><label><input type="radio" name="drop" id="drop-10" value="10">−10%</label><label><input type="radio" name="drop" id="drop-20" value="20">−20%</label><label><input type="radio" name="drop" id="drop-30" value="30">−30%</label></div></fieldset>
+</div>
+<div class="duo"><div><span>Новый Ford F-350 в кредит</span><b id="bf"></b><small id="sf"></small></div><div><span>RAM 3500 2006 за наличные</span><b id="br"></b><small id="sr"></small></div></div>
+<div id="bars"></div>
+<p class="mut" style="margin-top:12px">Чистыми после всех расходов и платежей, до подоходного налога. Недели дома учтены: неделя × 52 = месяц × 12 = год. При падении ставок топливо и мили оставлены прежними.</p>
+</div></section>
+
+<section style="background:var(--card)"><div class="wrap">
+<h2>Куда уходит гросс</h2><p class="mut" id="plcap"></p>
+<table id="pl"></table>
+</div></section>
+
+<style>
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:22px 32px;margin-top:18px}
+.nums b{font-size:30px;font-weight:800;line-height:1.1;display:block;font-variant-numeric:tabular-nums}.nums p{margin:4px 0 0;font-size:15px}
+</style>
+<section><div class="wrap">
+<h2>Насколько каждый вариант держит удар</h2>
+<p>Чем ниже безубыточный RPM и обязательные платежи, тем дольше можно пересидеть слабый рынок.</p>
+<div class="scroll"><table id="risk"></table></div>
+<p class="mut" style="margin-top:14px">Ориентир по рынку: спотовый flatbed у DAT сейчас около $3.60 за милю с топливом, в сентябре 2023 было $2.51, то есть на 30% ниже. Сценарий «−30%» примерно повторяет ту яму. Без топлива ставка сейчас $2.73 против $2.07 в среднем за 9 лет: рынок намного выше обычного, и возврат к норме вполне реален.</p>
+</div></section>
+
+<style>
+#map td,#map th{white-space:normal;text-align:center;border:2px solid var(--card);padding:11px 4px;font-weight:600}#map th{font-weight:400;font-size:14px;color:var(--mut)}#map th:first-child{text-align:left}
+#map td{border-radius:6px}#map td.now{outline:3px solid var(--ink);outline-offset:-3px}
+</style>
+<section style="background:var(--card)"><div class="wrap">
+<h2>Когда RAM выигрывает, а когда Ford</h2>
+<p>Разница за 3 года в тысячах долларов: со стартовыми деньгами, продажей трака и остатком кредита. Сверху цена ремонта RAM, слева сколько недель в году он стоит.</p>
+<div class="scroll"><table id="map"></table></div>
+<p style="margin-top:14px"><span class="sw R"></span>впереди RAM &nbsp; <span class="sw F"></span>впереди Ford &nbsp; <span class="mut">Рамка: ближайшая клетка к текущим настройкам. Меньше $5 тыс. считаю ничьей.</span></p>
+<div class="nums" id="be"></div>
+</div></section>
+
+<section><div class="wrap">
+<h2>Три года, всё вместе</h2><p class="mut">Три одинаковых года при выбранных ставках. Цены продажи: моя оценка, для пробега 350 тыс. миль прямых объявлений я не нашёл.</p>
+<table id="y3"></table>
+</div></section>
+
+<style>
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:26px 40px;margin-top:16px}
+.s{margin-bottom:12px}.s label{display:flex;justify-content:space-between;gap:12px;font-size:15px}.s output{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--ink);cursor:pointer}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border:1.5px solid var(--ink);border-radius:8px;background:none;color:inherit;cursor:pointer}
+</style>
+<section style="background:var(--card)"><div class="wrap">
+<h2>Подставь свои цифры</h2><p>Всё выше пересчитается сразу.</p>
+<div class="ctl" id="ctl"></div>
+<button id="reset" type="button">Вернуть исходные</button>
+</div></section>
+
+<style>.chk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px 40px;margin-top:18px}.chk p{margin:0;font-size:15.5px}</style>
+<section><div class="wrap">
+<h2>Проверить до того, как платить</h2>
+<div class="chk">
+<div><h3><span class="sw R"></span>RAM: смог в Калифорнии</h3><p>Дизели с 1998 года и до 14,000 lbs GVWR проходят Smog Check, скидки по возрасту нет. 5.9 Cummins 2006 года шёл с завода без DPF и DEF, это нормально. Но если с него что-то сняли или стоит тюн, он может не пройти, и поставить его на учёт в Калифорнии не получится. Попроси свежий смог-сертификат до оплаты.</p></div>
+<div><h3><span class="sw R"></span>RAM: примет ли компания</h3><p>Многие компании не берут траки старше примерно 10 лет. Спроси свою компанию и её страховую про 2006 год письменно. Если откажут, вариант отпадает.</p></div>
+<div><h3><span class="sw R"></span>RAM: вес</h3><p>У Mega Cab на дулях 2006 года GCWR 23,000 lbs, GVWR 10,500, трейлер до 15,600. Сейчас ты считаешь сцепку до 26,000. По моей прикидке это минус примерно 2,000 lbs груза. Посмотри наклейку на двери: если тяжёлые грузы отпадут, двигай ползунок «Меньше гросса из-за веса».</p></div>
+<div><h3><span class="sw F"></span>Ford: гарантия кончится быстро</h3><p id="war"></p></div>
+<div><h3><span class="sw F"></span>Ford: цена</h3><p>Lariat на дулях с High Output по прайсу стоит $90–96 тыс. У дилеров нашёл от $78,215 до $94,139 после скидок, так что $78–80 тыс. это нижний край. Требуй цену out-the-door и 50-state emissions, если берёшь в другом штате.</p></div>
+<div><h3><span class="sw F"></span>Ford: каско и долг</h3><p>Банк потребует physical damage, обычно 3–5% от цены в год. Узнай, входит ли он уже в твои $400 в неделю. Первые годы долг может быть больше цены трака: если его разобьют, спасает gap-страховка.</p></div>
+</div></div></section>
+
+<section style="background:var(--card)"><div class="wrap">
+<h2>Откуда цифры</h2>
+<p>Гросс, мили и топливо: средние за 8 рабочих недель, октябрь – декабрь 2026.</p>
+<p><b>Мои допущения, не факты:</b> 44 рабочие недели в году; расход 11 mpg у обоих (столько вышло у твоего RAM 2024); ремонт и шины 12¢ за милю у Ford и 20¢ у RAM; RAM теряет 2 лишние недели в год на ремонт; старт Ford 10%, срок 72 месяца; каско 4% от цены; цены продажи через 3 года. Свой трейлер стоит одинаково в обоих вариантах: $577 в месяц, как ты считал ($37,000, $5,000 вперёд, 9%, 72 месяца). Эти $5,000 в таблицы не входят.</p>
+<p><b>Не вошло:</b> налог с продаж (в Лос-Анджелесе 10.25%, это около $8,100 на Ford и $1,540 на RAM), регистрация, еда и дорога домой, подоходный налог. Списание трака по налогам у Ford заметно больше, спроси своего CPA.</p>
+<p class="mut">Источники: <a href="https://www.dat.com/blog/flatbed-report-factory-orders-are-climbing-while-plants-wait-on-inputs">DAT, декабрь 2026</a>, <a href="https://www.thetrucker.com/trucking-news/business/dat-reefer-linehaul-rate-hits-2026-high">TheTrucker</a>, <a href="https://www.fleetowner.com/refrigerated-transporter/reefer-operations/article/21275929/dat-freight-volumes-cool-in-september">DAT, сентябрь 2023</a>, <a href="https://www.worktruckonline.com/news/2006-dodge-ram-mega-cab-goes-dually">веса Mega Cab Dually</a>, <a href="https://www.bar.ca.gov/pdf/bag/202410/emissions.pdf">BAR, Smog Check</a>, <a href="https://www.ford.com/support/how-tos/warranty/warranties-and-coverage/what-is-the-ford-new-vehicle-limited-warranty/">гарантия Ford</a>, <a href="https://www.prosperford.com/new/Ford/2026-Ford-F-350-2471cd69ac185cc92880da0776d5186b.htm">F-350 за $78,215</a>, <a href="https://www.overdriveonline.com/pay-attention-to-these-factors-driving-physical-damage-insurance-costs/">Overdrive о physical damage</a>, <a href="https://legalhelp.us/how-to-lease-my-truck-to-a-company-as-an-owner-operator/">возраст траков у компаний</a>, <a href="https://www.countrytaxcalc.com/tax-guides/usa/los-angeles-sales-tax/">налог в LA</a>.</p>
+<p class="mut">Это расчёт, а не финансовый совет.</p>
+</div></section>
+
+<script>
+{
+const $=i=>document.getElementById(i),KEY='trucks-v1';
+// id, название, min, max, step, исходное, формат
+const D=x=>'$'+Math.round(x).toLocaleString('en-US'),P=x=>x+'%',C=x=>x+'¢';
+const groups=[
+['Рынок и работа',[['rpm','RPM (все мили)',1.2,3.5,.01,2.4,x=>'$'+(+x).toFixed(2)],['mi','Миль за рабочую неделю',1200,4000,10,2640,x=>(+x).toLocaleString('en-US')],['wks','Рабочих недель в году',30,50,1,44,x=>x],['gal','Дизель за галлон, со скидкой',3,7,.01,5.23,x=>'$'+(+x).toFixed(2)],['ins','Страховка в неделю',200,800,10,400,D],['trl','Платёж за трейлер в месяц',0,1200,1,577,D]]],
+['Ford F-350 новый',[['fp','Цена',70000,100000,500,79000,D],['dp','Down payment',0,50,1,10,P],['rate','Процент',4,16,.25,8,P],['term','Срок, месяцев',36,84,12,72,x=>x],['cas','Каско, % от цены в год',0,7,.5,4,P],['fm','Ремонт и шины за милю',6,30,1,12,C],['fs','Продажа через 3 года',10000,50000,1000,25000,D]]],
+['RAM 3500 2006',[['rp','Цена',8000,25000,500,15000,D],['ri','Вложения сразу',0,20000,500,5000,D],['rm','Ремонт и шины за милю',6,45,1,20,C],['rw','Лишних недель в ремонте за год',0,14,1,2,x=>x],['rl','Меньше гросса из-за веса',0,25,1,0,P],['rs','Продажа через 3 года',0,15000,500,5000,D]]]];
+const all=groups.flatMap(g=>g[1]);
+$('ctl').innerHTML=groups.map(([t,a],i)=>`<div><h3>${i?`<span class="sw ${'_FR'[i]}"></span>`:''}${t}</h3>${a.map(s=>`<div class="s"><label for="${s[0]}">${s[1]}<output id="o-${s[0]}"></output></label><input type="range" id="${s[0]}" min="${s[2]}" max="${s[3]}" step="${s[4]}" value="${s[5]}"></div>`).join('')}</div>`).join('');
+try{const m=JSON.parse(localStorage.getItem(KEY)||'{}');all.forEach(s=>{if(m[s[0]]!=null&&isFinite(m[s[0]]))$(s[0]).value=m[s[0]]})}catch(e){}
+const pmt=(p,r,n)=>{const i=r/1200;return i?p*i/(1-(1+i)**-n):p/n},bal=(p,r,n,k)=>{if(k>=n)return 0;const i=r/1200,m=pmt(p,r,n);return i?p*(1+i)**k-m*((1+i)**k-1)/i:p-m*k};
+const COM=.12,ELD=49,MPG=11,DEF=.0113;
+const year=(t,v,drop)=>{const R=t==='R',w=Math.max(0,v.wks-(R?v.rw:0)),mi=w*v.mi,g=mi*v.rpm*(1-drop/100)*(R?1-v.rl/100:1);
+ const o={g,com:g*COM,fuel:mi*(v.gal/MPG+(R?0:DEF)),fix:mi*(R?v.rm:v.fm)/100,ins:52*v.ins,eld:52*ELD,trl:12*v.trl,loan:R?0:12*pmt(v.fp*(1-v.dp/100),v.rate,v.term),cas:R?0:v.fp*v.cas/100,mi};
+ o.net=g-o.com-o.fuel-o.fix-o.ins-o.eld-o.trl-o.loan-o.cas;return o};
+const start=(t,v)=>t==='R'?v.rp+v.ri:v.fp*v.dp/100;
+const debt=v=>bal(v.fp*(1-v.dp/100),v.rate,v.term,36);
+const three=(t,v,d)=>3*year(t,v,d).net-start(t,v)+(t==='R'?v.rs:v.fs-debt(v));
+const be=(t,v)=>{let a=0,b=8;for(let i=0;i<50;i++){const m=(a+b)/2;year(t,{...v,rpm:m},0).net>0?b=m:a=m}return b};
+const r10=x=>Math.round(x/10)*10,M=x=>(r10(x)<0?'−':'')+'$'+Math.abs(r10(x)).toLocaleString('en-US'),neg=x=>x?'−$'+r10(x).toLocaleString('en-US'):'$0';
+const head='<tr><th></th><th><span class="sw F"></span>Ford</th><th><span class="sw R"></span>RAM</th></tr>';
+function draw(){
+ const v={};all.forEach(s=>{v[s[0]]=+$(s[0]).value;$('o-'+s[0]).textContent=s[6]($(s[0]).value)});
+ const per=+document.querySelector('[name=per]:checked').value,drop=+document.querySelector('[name=drop]:checked').value;
+ const pn={52:'за неделю',12:'за месяц',1:'за год'}[per],f=year('F',v,drop),r=year('R',v,drop),d=r.net-f.net,d3=three('R',v,drop)-three('F',v,drop);
+ const tie=Math.abs(d)<.05*Math.max(Math.abs(f.net),Math.abs(r.net));
+ $('h').textContent=tie?'По заработку почти ничья':d>0?'RAM оставляет больше денег':'Ford оставляет больше денег';
+ const who=x=>x>0?'RAM':'Ford';
+ $('lead').textContent=`Разница за год: ${M(Math.abs(d))} в пользу ${who(d)}. За 3 года, если учесть старт, долг и продажу, `+(Math.abs(d3)<5000?'варианты почти равны.':`впереди ${who(d3)} на ${M(Math.abs(d3))}.`)+' Почти всё зависит от того, сколько RAM будет стоять в ремонте.';
+ $('bf').textContent=M(f.net/per);$('br').textContent=M(r.net/per);
+ $('sf').textContent=`чистыми ${pn}. Платёж ${M(f.loan/12)} в месяц, на старте ${M(start('F',v))}`;$('sr').textContent=`чистыми ${pn}. Кредита нет, на старте ${M(start('R',v))}`;
+ const S=[[0,'Как сейчас'],[10,'Ставки −10%'],[20,'Ставки −20%'],[30,'Ставки −30%']],mx=Math.max(1,year('F',v,0).net,year('R',v,0).net);
+ $('bars').innerHTML=S.map(([k,n])=>`<div class="sc${k===drop?' on':''}"><p>${n}<small>RPM $${(v.rpm*(1-k/100)).toFixed(2)}</small></p><div>${['F','R'].map(t=>{const x=year(t,v,k).net;return `<div class="bar"><i class="${t}" style="width:${Math.max(0,x/mx*62)}%"></i>${t==='F'?'Ford':'RAM'} ${M(x/per)}</div>`}).join('')}</div></div>`).join('');
+ $('plcap').textContent=`Всё ${pn}, RPM $${(v.rpm*(1-drop/100)).toFixed(2)}.`;
+ $('pl').innerHTML=head+[['Гросс','g'],['Комиссия компании 12%','com'],['Топливо и DEF','fuel'],['Ремонт, шины, масло','fix'],['Страховка','ins'],['Логбук, Samsara, PrePass','eld'],['Платёж за трейлер','trl'],['Кредит за трак','loan'],['Каско на трак','cas']].map(([n,k])=>`<tr><td>${n}</td>${[f,r].map(o=>`<td>${k==='g'?M(o.g/per):neg(o[k]/per)}</td>`).join('')}</tr>`).join('')+`<tr><th>Остаётся тебе</th><th>${M(f.net/per)}</th><th>${M(r.net/per)}</th></tr>`;
+ const bf=be('F',v),br=be('R',v),oblig=o=>(o.ins+o.eld+o.trl+o.loan+o.cas)/12,fall=x=>Math.round((1-x/v.rpm)*100);
+ $('risk').innerHTML=head+[['RPM, при котором выходишь в ноль',`$${bf.toFixed(2)}`,`$${br.toFixed(2)}`],['На сколько могут упасть ставки, пока не уйдёшь в минус',fall(bf)+'%',fall(br)+'%'],['Месяц без единого груза стоит',M(oblig(f)),M(oblig(r))],['Долг за трак в первый день',M(v.fp*(1-v.dp/100)),'$0'],['Одна потерянная рабочая неделя',M(year('F',v,drop).net-year('F',{...v,wks:v.wks-1},drop).net),M(r.net-year('R',{...v,wks:v.wks-1},drop).net)]].map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td></tr>`).join('');
+ const W=[0,2,4,6,8],K=[12,16,20,24,28],near=(a,x)=>a.reduce((p,c)=>Math.abs(c-x)<Math.abs(p-x)?c:p),F3=three('F',v,drop);
+ $('map').innerHTML=`<tr><th>RAM в ремонте</th>${K.map(k=>`<th>${k}¢/миля</th>`).join('')}</tr>`+W.map(w=>`<tr><th>${w?`${w} ${w<5?'недели':'недель'}`:'не стоит'}</th>${K.map(k=>{const x=(three('R',{...v,rw:w,rm:k},drop)-F3)/1000,a=Math.abs(x),n=Math.round(a);return `<td class="${w===near(W,v.rw)&&k===near(K,v.rm)?'now':''}" style="background:${a<5?'var(--bg)':`color-mix(in srgb,var(--${x>0?'r':'f'}) ${Math.round(Math.min(46,14+a*.4))}%,var(--card))`}">${a<5?'ничья':(x>0?'RAM':'Ford')+' +'+n}</td>`}).join('')}</tr>`).join('');
+ const wkR=(r.net-year('R',{...v,rw:v.rw+1},drop).net)*3,cR=(r.net-year('R',{...v,rm:v.rm+1},drop).net)*3,lR=(r.net-year('R',{...v,rl:v.rl+1},drop).net)*3,z=x=>(Math.round(x*10)/10).toString();
+ $('be').innerHTML=d3>0?[[v.rw+d3/wkR,'недели в ремонте за год','столько простоя уравняет RAM с Ford, если остальное не менять'],[v.rm+d3/cR,'¢ за милю на ремонт','выше этого Ford выходит дешевле за 3 года'],[v.rl+d3/lR,'% гросса','столько можно потерять из-за меньшего веса, дальше впереди Ford']].map(x=>`<div><b>${z(x[0])}${x[1][0]==='н'?'':x[1][0]}</b><p>${x[1][0]==='н'?x[1]:x[1].slice(2)}: ${x[2]}.</p></div>`).join(''):`<div><b>Ford впереди</b><p>При этих настройках RAM отстаёт на ${M(-d3)} за 3 года.</p></div>`;
+ const T=(n,a,b,h)=>`<tr><${h?'th':'td'}>${n}</${h?'th':'td'}>${[a,b].map(x=>`<${h?'th':'td'}>${M(x)}</${h?'th':'td'}>`).join('')}</tr>`,sF=start('F',v),sR=start('R',v);
+ $('y3').innerHTML=head+T('Деньги на старте',-sF,-sR)+T('Заработок за первый год',f.net,r.net)+T('На руках после первого года',f.net-sF,r.net-sR,1)+T('Ещё два года',2*f.net,2*r.net)+T('Продажа трака',v.fs,v.rs)+T('Остаток кредита',-debt(v),0)+T('Итог за 3 года',F3,three('R',v,drop),1);
+ const mo=x=>Math.max(1,Math.round(x/(f.mi/12)));
+ $('war').textContent=`При твоём темпе это ${Math.round(f.mi/1000)} тыс. миль в год. Общая гарантия на 36,000 миль закончится примерно через ${mo(36000)} мес., трансмиссия на 60,000 через ${mo(60000)}, дизель на 100,000 через ${mo(1e5)}. К концу кредита на траке будет около ${Math.round(f.mi*v.term/12/1000)} тыс. миль.`;
+}
+document.addEventListener('input',()=>{draw();try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(all.map(s=>[s[0],+$(s[0]).value]))))}catch(e){}});
+$('reset').addEventListener('click',()=>{all.forEach(s=>$(s[0]).value=s[5]);try{localStorage.removeItem(KEY)}catch(e){}draw()});
+draw();
+}
+</script>
+</body></html>
