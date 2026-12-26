@@ -1087,29 +1087,32 @@ var CFG = {
   key: 'sb_publishable_Koz8o_b4AjrHqcH1qCxYEA_cJNKn6l3',
   hub: 'https://ownergladiator.github.io/'
 };
-var VER = '1.4';
+var VER = '1.5';
 /* the list of updates: newest first. The top one pops up once after an update (openNews); all of them live in «Обновления».
    To announce a new version: raise VER and add an entry on top with the same v. */
 var NEWS = [
+  { v: '1.5', d: '2026-12-26', items: [
+    [['Румынский язык', 'Приложение теперь на трёх языках. Сменить язык: меню (☰) → «Язык».'], ['Romanian language', 'The app now speaks three languages. To change it: menu (☰) → Language.'], ['Limba română', 'Aplicația este acum în trei limbi. Pentru a schimba limba: meniu (☰) → „Limba”.']]
+  ] },
   { v: '1.4', d: '2026-12-22', items: [
-    [['Карта штатов', 'Откуда грузы платят лучше, а откуда хуже среднего. Раздел «Грузы» → «Направления».'], ['State map', 'Which states pay above or below average. Loads → Directions.']],
-    [['Груз вместе со следующим', 'Видно, не съел ли плохой выезд хорошую ставку.'], ['A load with the next one', 'Shows whether a weak way out ate up a good rate.']],
-    [['Проверка груза', 'Введите цену, мили и штаты: увидите, лучше ли груз среднего, сколько останется чистыми и насколько он приблизит к бонусу.'], ['Check a load', 'Enter the price, miles and states to see how it compares with the average, what it adds to net and how much closer it brings the bonus.']],
-    [['Заработок в день', 'У каждого груза есть gross в день, по нему можно сортировать список.'], ['Gross per day', 'Every load shows its gross per day, and the list can be sorted by it.']],
-    [['Рейтинг брокеров', 'Кто платит выше средней ставки и с кем работали не раз.'], ['Broker ranking', 'Who pays above the average rate and who you have worked with more than once.']]
+    [['Карта штатов', 'Откуда грузы платят лучше, а откуда хуже среднего. Раздел «Грузы» → «Направления».'], ['State map', 'Which states pay above or below average. Loads → Directions.'], ['Harta statelor', 'Din ce state se plătește peste medie și din care sub medie. „Încărcături” → „Direcții”.']],
+    [['Груз вместе со следующим', 'Видно, не съел ли плохой выезд хорошую ставку.'], ['A load with the next one', 'Shows whether a weak way out ate up a good rate.'], ['Încărcătura împreună cu următoarea', 'Se vede dacă o plecare slabă a anulat un tarif bun.']],
+    [['Проверка груза', 'Введите цену, мили и штаты: увидите, лучше ли груз среднего, сколько останется чистыми и насколько он приблизит к бонусу.'], ['Check a load', 'Enter the price, miles and states to see how it compares with the average, what it adds to net and how much closer it brings the bonus.'], ['Verificarea încărcăturii', 'Introdu prețul, milele și statele: vezi dacă este peste medie, cât rămâne net și cât de mult te apropie de bonus.']],
+    [['Заработок в день', 'У каждого груза есть gross в день, по нему можно сортировать список.'], ['Gross per day', 'Every load shows its gross per day, and the list can be sorted by it.'], ['Gross pe zi', 'Fiecare încărcătură arată gross-ul pe zi, iar lista se poate sorta după el.']],
+    [['Рейтинг брокеров', 'Кто платит выше средней ставки и с кем работали не раз.'], ['Broker ranking', 'Who pays above the average rate and who you have worked with more than once.'], ['Clasamentul brokerilor', 'Cine plătește peste tariful mediu și cu cine s-a lucrat de mai multe ori.']]
   ] },
   { v: '1.3', d: '2026-12-13', items: [
-    [['Бонусы трака идут в цель рейса', 'Дополнительные доходы, например за инспекцию, прибавляются к чистому заработку.'], ['The truck’s bonuses count toward the goal', 'Extra income, such as for an inspection, is added to net.']],
-    [['Кнопка обновления страницы', 'Стрелка ⟳ вверху экрана.'], ['Reload button', 'The ⟳ arrow at the top of the screen.']]
+    [['Бонусы трака идут в цель рейса', 'Дополнительные доходы, например за инспекцию, прибавляются к чистому заработку.'], ['The truck’s bonuses count toward the goal', 'Extra income, such as for an inspection, is added to net.'], ['Bonusurile camionului intră în ținta cursei', 'Veniturile suplimentare, de exemplu pentru o inspecție, se adaugă la net.']],
+    [['Кнопка обновления страницы', 'Стрелка ⟳ вверху экрана.'], ['Reload button', 'The ⟳ arrow at the top of the screen.'], ['Buton de reîncărcare', 'Săgeata ⟳ din partea de sus a ecranului.']]
   ] },
   { v: '1.2', d: '2026-11-28', items: [
-    [['Выплата бонуса', 'Видны дата выплаты, статус «Оплачено» или «Не оплачено» и высланная сумма.'], ['Bonus payout', 'You can see the payout date, the Paid or Not paid status and the amount sent.']]
+    [['Выплата бонуса', 'Видны дата выплаты, статус «Оплачено» или «Не оплачено» и высланная сумма.'], ['Bonus payout', 'You can see the payout date, the Paid or Not paid status and the amount sent.'], ['Plata bonusului', 'Se văd data plății, starea „Plătit” sau „Neplătit” și suma trimisă.']]
   ] },
   { v: '1.1', d: '2026-11-24', items: [
-    [['Завершённые рейсы', 'Рейс, который водитель закрыл в OwnerGladiator Hub, отмечается как завершённый.'], ['Finished trips', 'A trip the driver closed in OwnerGladiator Hub is marked as finished.']]
+    [['Завершённые рейсы', 'Рейс, который водитель закрыл в OwnerGladiator Hub, отмечается как завершённый.'], ['Finished trips', 'A trip the driver closed in OwnerGladiator Hub is marked as finished.'], ['Curse încheiate', 'O cursă închisă de șofer în OwnerGladiator Hub apare ca încheiată.']]
   ] },
   { v: '1.0', d: '2026-11-14', items: [
-    [['Запуск приложения', 'Рейсы, цель по чистому заработку, бонус, недели и грузы.'], ['The app is launched', 'Trips, the net goal, the bonus, weeks and loads.']]
+    [['Запуск приложения', 'Рейсы, цель по чистому заработку, бонус, недели и грузы.'], ['The app is launched', 'Trips, the net goal, the bonus, weeks and loads.'], ['Lansarea aplicației', 'Curse, ținta netă, bonusul, săptămâni și încărcături.']]
   ] }
 ];
 
@@ -1125,12 +1128,13 @@ function find(arr, id) { for (var i = 0; i < arr.length; i++) if (String(arr[i].
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
 /* own choice first, then what was chosen in OwnerGladiator Hub on this device (same site), then the browser */
-var LANG = Store.get('dg_lang') || Store.get('hs_lang') || ((navigator.language || 'ru').slice(0, 2).toLowerCase() === 'ru' ? 'ru' : 'en');
-if (LANG !== 'ru' && LANG !== 'en') LANG = 'ru';
+var LANG = Store.get('dg_lang') || Store.get('hs_lang') || ({ ru: 'ru', ro: 'ro', mo: 'ro' }[(navigator.language || 'ru').slice(0, 2).toLowerCase()] || 'en');
+var LANGS = [['ru', 'Русский'], ['en', 'English'], ['ro', 'Română']];
+if (!LANGS.some(function (x) { return x[0] === LANG; })) LANG = 'ru';
 var THEME = Store.get('dg_theme') || Store.get('hs_theme');
 if (THEME !== 'light' && THEME !== 'dark') THEME = 'dark';
 
-/* ---------------- texts RU / EN ---------------- */
+/* ---------------- texts RU / EN (Romanian is in RO below) ---------------- */
 var L = {
   'app.tag': ['Владелец ставит цель на рейс — диспетчер видит прогресс, статистику и свой бонус', 'The owner sets a goal for the trip — the dispatcher sees progress, stats and the bonus'],
   'auth.in': ['Вход', 'Sign in'], 'auth.up': ['Регистрация', 'Sign up'],
@@ -1280,14 +1284,419 @@ var L = {
   'x.loadErr': ['Не удалось загрузить данные', 'Could not load the data'], 'x.retry': ['Повторить', 'Try again'],
   'x.lost': ['Доступ к данным этого водителя закрыт.', 'Access to this driver’s data was removed.']
 };
+/* Romanian (the official language of Moldova). A new text in L needs a line here too; without it the English text is shown */
+var RO = {
+  "app.tag": "Proprietarul stabilește ținta cursei, iar dispecerul vede progresul, statistica și bonusul său",
+  "auth.in": "Autentificare",
+  "auth.up": "Înregistrare",
+  "auth.email": "Email",
+  "auth.pass": "Parolă",
+  "auth.passNew": "Parolă (minimum 6 caractere)",
+  "auth.goIn": "Intră în cont",
+  "auth.goUp": "Creează cont",
+  "auth.forgot": "Ai uitat parola?",
+  "auth.need": "Introdu emailul și parola",
+  "auth.needEmail": "Introdu emailul și îți trimitem un link pentru o parolă nouă",
+  "auth.short": "Parola trebuie să aibă cel puțin 6 caractere",
+  "auth.exists": "Acest email este deja înregistrat, intră direct în cont. Parola este aceeași ca în OwnerGladiator Hub.",
+  "auth.bad": "Email sau parolă greșită",
+  "auth.net": "Nu există conexiune cu serverul. Verifică internetul",
+  "auth.unconf": "Emailul nu este confirmat încă: deschide linkul din mesaj și intră din nou în cont",
+  "auth.wait": "O clipă…",
+  "auth.reset": "Linkul a fost trimis, verifică emailul",
+  "auth.sent": "Am trimis un mesaj la {e}. Deschide linkul din el, apoi revino pe această pagină și intră în cont.",
+  "auth.nosdk": "Biblioteca de autentificare nu s-a încărcat. Reîncarcă pagina",
+  "auth.ownerHint": "Ești proprietarul camionului? Folosește același email și aceeași parolă ca în OwnerGladiator Hub. Ești dispecer? Deschide linkul de invitație primit de la proprietar și creează-ți propriul cont.",
+  "auth.invited": "Ai fost invitat în Dispatch Gladiator. Creează-ți contul cu email și parolă. Dacă ai deja cont, intră direct.",
+  "auth.newPass": "Parolă nouă",
+  "auth.passOk": "Parola a fost schimbată",
+  "auth.setPass": "Salvează parola",
+  "nav.trip": "Cursa",
+  "nav.trips": "Curse",
+  "nav.weeks": "Săptămâni",
+  "nav.loads": "Încărcături",
+  "nav.more": "Mai mult",
+  "nav.manage": "Ținte și acces",
+  "nav.manageS": "Ținte",
+  "c.save": "Salvează",
+  "c.cancel": "Anulează",
+  "c.delete": "Șterge",
+  "c.edit": "Modifică",
+  "c.close": "Închide",
+  "c.add": "Adaugă",
+  "c.all": "Arată tot ({n})",
+  "c.less": "Restrânge",
+  "c.saved": "Salvat",
+  "c.err": "Nu a reușit: {e}",
+  "c.offline": "Fără internet: se afișează datele de data trecută",
+  "c.upd": "Actualizat {t}",
+  "c.refresh": "Actualizează datele",
+  "c.reload": "Reîncarcă pagina",
+  "c.copied": "Copiat",
+  "c.now": "chiar acum",
+  "pl.wk.1": "săptămână",
+  "pl.wk.2": "săptămâni",
+  "pl.wk.5": "de săptămâni",
+  "pl.dy.1": "zi",
+  "pl.dy.2": "zile",
+  "pl.dy.5": "de zile",
+  "pl.ld.1": "încărcătură",
+  "pl.ld.2": "încărcături",
+  "pl.ld.5": "de încărcături",
+  "pl.tr.1": "cursă",
+  "pl.tr.2": "curse",
+  "pl.tr.5": "de curse",
+  "trip.n": "Cursa {n}",
+  "trip.loose": "Fără cursă",
+  "st.active": "în desfășurare",
+  "st.done": "încheiată",
+  "st.future": "urmează",
+  "st.auto": "fără țintă",
+  "st.live": "în desfășurare",
+  "trip.prev": "Cursa anterioară",
+  "trip.next": "Cursa următoare",
+  "trip.open": "până acum",
+  "trip.wk": "{n} salvate",
+  "trip.wkLive": "+ cea curentă",
+  "trip.wkS": "{n} săpt.",
+  "h.net": "Net pe cursă",
+  "h.netLoose": "Net pe aceste săptămâni",
+  "h.of": "din {g}",
+  "h.left": "încă {a}",
+  "h.over": "{a} peste țintă",
+  "h.ofGoal": "din țintă",
+  "h.goal": "Țintă",
+  "h.noGoalO": "Cursa nu are încă o țintă. Stabilește suma netă, iar dispecerul va vedea procentul realizat și bonusul.",
+  "h.noGoalD": "Proprietarul nu a stabilit încă o țintă pentru această cursă.",
+  "h.setGoal": "Stabilește ținta",
+  "h.looseO": "Aceste săptămâni nu sunt grupate într-o cursă, deci nu pot avea țintă. Grupează-le în OwnerGladiator Hub: Arhivă → 🧩 Curse.",
+  "h.looseD": "Proprietarul nu a grupat aceste săptămâni într-o cursă, de aceea nu au țintă.",
+  "h.lgClosed": "săptămâni salvate",
+  "h.lgLive": "săptămâna curentă: încă nu s-a încheiat, suma se va schimba",
+  "h.bonusNow": "Bonusul dispecerului până acum",
+  "h.bonusNowD": "Bonusul tău până acum",
+  "h.bonusNext": "Până la bonusul de {b}",
+  "h.bonusMax": "Bonusul maxim a fost atins",
+  "h.extras": "Cheltuieli suplimentare ale proprietarului pe cursă: {a}",
+  "h.extrasIn": "scăzute din rezultat",
+  "h.extrasOut": "nu se iau în calcul la țintă",
+  "h.unpaid": "În așteptarea plății",
+  "h.bonus": "Bonusurile camionului și veniturile suplimentare pe cursă: {a}",
+  "h.bonusIn": "incluse în rezultat",
+  "s.bonus": "bonusuri {a}",
+  "w.inc": "Bonusuri și venituri suplimentare",
+  "m.of100b": "Din fiecare $100 de venit (gross + bonusuri) rămân net {a}",
+  "h.note": "Nota proprietarului",
+  "h.weeksNone": "Cursa nu are încă săptămâni",
+  "p.title": "Ritm",
+  "p.time": "Timp",
+  "p.money": "Bani",
+  "p.day": "ziua {d} din {n}",
+  "p.ahead": "Cu {a} înaintea unui ritm uniform",
+  "p.behind": "Cu {a} în urma unui ritm uniform",
+  "p.even": "Exact în grafic",
+  "p.forecast": "Prognoză la final",
+  "p.fcNote": "în ritmul săptămânilor salvate",
+  "p.needDay": "Necesar pe zi până la final",
+  "p.needWk": "adică pe săptămână",
+  "p.left": "Până la final",
+  "p.weekGoal": "Ținta săptămânală",
+  "p.over": "Planul s-a încheiat pe {d}, cursa continuă: +{n}",
+  "p.done": "Ținta a fost atinsă",
+  "p.final": "Rezultatul cursei",
+  "p.missed": "au lipsit {a}",
+  "k.gross": "Gross",
+  "k.cost": "Cheltuieli și rețineri",
+  "k.grpm": "Gross RPM",
+  "k.nrpm": "Net RPM",
+  "k.miles": "Mile",
+  "k.dh": "Mile fără marfă",
+  "k.perday": "Net pe zi",
+  "k.perweek": "Media pe săptămână",
+  "k.net": "Net",
+  "k.cpm": "CPM",
+  "k.lrpm": "Loaded RPM",
+  "k.margin": "Marjă",
+  "k.loads": "Încărcături",
+  "k.dhp": "% fără marfă",
+  "k.fuelmi": "Combustibil/mi",
+  "k.ppg": "$/gal",
+  "k.mpg": "MPG",
+  "k.weeks": "Săptămâni",
+  "k.goalPct": "% din țintă",
+  "k.bonus": "Bonus",
+  "s.cpm": "CPM {a}",
+  "s.lrpm": "cu marfă {a}",
+  "s.margin": "marjă {p}%",
+  "s.ld": "cu marfă {a} · fără {b}",
+  "s.dhShort": "fără marfă {p}",
+  "s.dh": "{a} din {b} mi",
+  "s.days": "{n} pe drum",
+  "w.title": "Săptămânile cursei",
+  "w.all": "Toate săptămânile",
+  "w.goalLine": "ținta săptămânală {a}",
+  "w.week": "Săptămâna",
+  "w.live": "Săptămâna curentă",
+  "w.liveNote": "Săptămâna nu s-a încheiat: cifrele vin din ciorna proprietarului și se vor schimba.",
+  "w.liveAt": "Ciornă actualizată {t}",
+  "w.none": "Nu există încă săptămâni salvate",
+  "w.metric": "Indicator",
+  "w.last": "Ultimele {n}",
+  "w.exp": "Cheltuieli și rețineri",
+  "w.loads": "Încărcăturile săptămânii",
+  "w.fuel": "Combustibil după bonuri",
+  "w.fuelItem": "Motorină și DEF",
+  "w.ownerItem": "Partea proprietarului camionului",
+  "w.ofGross": "din gross",
+  "w.fills": "Alimentări",
+  "w.inTrip": "Cursa",
+  "w.noTrip": "în afara curselor",
+  "m.title": "Unde s-au dus încasările",
+  "m.of100": "Din fiecare $100 gross rămân net {a}",
+  "m.neg": "Cheltuielile depășesc gross-ul cu {a}",
+  "cat.net": "Net",
+  "cat.fuel": "Combustibil",
+  "cat.comm": "Comision",
+  "cat.truck": "Camion: chirie și rate",
+  "cat.ins": "Asigurare",
+  "cat.eld": "ELD și servicii",
+  "cat.road": "Taxe de drum și parcări",
+  "cat.maint": "Reparații și întreținere",
+  "cat.owner": "Partea proprietarului camionului",
+  "cat.other": "Altele",
+  "t.title": "Curse",
+  "t.sub": "Toate cursele alături: ce s-a schimbat de la o cursă la alta",
+  "t.cmp": "Compară două curse",
+  "t.cmpNone": "Comparația apare când există cel puțin două curse.",
+  "t.metric": "Indicator",
+  "t.diff": "Diferență",
+  "t.table": "Tabelul curselor",
+  "t.trip": "Cursa",
+  "t.heat": "Cu verde sunt cele mai bune valori din coloană, cu roșu cele mai slabe.",
+  "t.noGoal": "fără țintă",
+  "t.autoNote": "Săptămânile fără cursă apar grupate: cele consecutive împreună. Ținta se poate stabili doar pentru o cursă grupată în OwnerGladiator Hub.",
+  "l.title": "Încărcături",
+  "l.scopeT": "Cursa aceasta",
+  "l.scopeA": "Toate cursele",
+  "l.sort.date": "După dată",
+  "l.sort.rpm": "După tarif",
+  "l.sort.gross": "După sumă",
+  "l.none": "Nu există încă încărcături",
+  "l.best": "Cel mai bun tarif",
+  "l.worst": "Cel mai slab tarif",
+  "l.avg": "Media pe încărcătură",
+  "l.rateNote": "Tarif = gross ÷ toate milele încărcăturii, inclusiv cele fără marfă.",
+  "l.mi": "{a} mi + {b} fără marfă",
+  "l.miNo": "{a} mi",
+  "l.unpaid": "în așteptarea plății",
+  "l.partial": "parțial",
+  "l.lanes": "Direcții",
+  "l.freq": "Frecvente",
+  "l.bestR": "Cel mai bun tarif",
+  "l.brokers": "Brokeri",
+  "l.brokersNone": "Brokerii nu sunt indicați la încărcături.",
+  "l.haul": "Tarif după distanță",
+  "l.noHaul": "fără încărcături",
+  "l.tonu": "TONU: {n} · {a}, nu intră în calculul tarifelor",
+  "l.list": "Lista încărcăturilor",
+  "l.tab.list": "Listă",
+  "l.tab.map": "Direcții",
+  "l.tab.check": "Verifică",
+  "l.sort.day": "Pe zi",
+  "l.day": "{a} pe zi · {n}",
+  "l.dayT": "Gross pe zi",
+  "l.dayNote": "„Pe zi”: gross-ul încărcăturii împărțit la zilele de la încărcare până la următoarea încărcare.",
+  "l.bk.few": "1 încărcătură: prea puțin pentru o concluzie",
+  "l.bk.none": "{n} fără broker indicat, nu intră în clasament.",
+  "l.bk.t": "Clasamentul brokerilor",
+  "l.bk.h": "Mai întâi cei cu care s-a lucrat de mai multe ori, apoi după tarif. Procentul arată diferența față de tariful mediu de {a}.",
+  "d.t": "Harta statelor",
+  "d.out": "De unde s-a încărcat",
+  "d.in": "Unde s-a livrat",
+  "d.hOut": "Tariful încărcăturilor din acest stat. Media pe toate cursele: {a}/mi. Apasă pe un stat.",
+  "d.hIn": "Tariful încărcăturilor spre acest stat. Media pe toate cursele: {a}/mi. Apasă pe un stat.",
+  "d.lgHi": "cu 10% sau mai mult peste medie",
+  "d.lgMid": "aproape de medie",
+  "d.lgLo": "cu 10% sau mai mult sub medie",
+  "d.few": "1 încărcătură",
+  "d.mapErr": "Harta nu s-a încărcat, dar lista de mai jos funcționează.",
+  "d.exit": "Plecarea de acolo",
+  "d.noExit": "încă nu s-a încărcat de acolo",
+  "d.noIn": "încă nu s-a livrat acolo",
+  "d.pair": "Încărcătura împreună cu următoarea",
+  "d.pairH": "O încărcătură bine plătită spre un stat din care se pleacă greu poate ieși mai slab decât una ieftină. În dreapta este tariful pentru ambele împreună.",
+  "d.one": "doar ea {a}",
+  "d.then": "apoi {r} · {a}",
+  "d.pBest": "Cele mai bune",
+  "d.pWorst": "Cele mai slabe",
+  "d.none": "Va apărea când există cel puțin două încărcături la rând.",
+  "d.warn": "Sunt încă puține încărcături: este un indiciu, nu o regulă.",
+  "q.t": "Merită luată încărcătura?",
+  "q.h": "Introdu prețul și milele din ofertă. Nimic nu se salvează.",
+  "q.gross": "Preț, $",
+  "q.miles": "Mile cu marfă",
+  "q.dh": "Mile fără marfă",
+  "q.from": "De unde",
+  "q.to": "Încotro",
+  "q.any": "stat",
+  "q.wait": "Rezultatul apare imediat ce introduci prețul și milele.",
+  "q.good": "Peste medie",
+  "q.ok": "Aproape de medie",
+  "q.bad": "Sub medie",
+  "q.none": "Deocamdată nu există cu ce compara",
+  "q.rate": "pe milă, inclusiv fără marfă",
+  "q.avg": "Tarif mediu",
+  "q.need": "Prețul care atinge media",
+  "q.same": "Încărcături cu distanță similară ({b} mi)",
+  "q.fromR": "De obicei din {s}",
+  "q.exitR": "Plecarea din {s}",
+  "q.noData": "fără date",
+  "q.net": "Rămâne net",
+  "q.goal": "Ținta cursei",
+  "q.bonus": "Bonus",
+  "q.toNext": "Mai rămâne până la bonusul de {a}",
+  "q.netH": "Net: după comision, combustibil și întreținere, pe baza ultimelor săptămâni. Plățile săptămânale (asigurarea, rata camionului) nu sunt scăzute: ele există și fără această încărcătură.",
+  "q.clear": "Golește",
+  "n.t": "Noutăți",
+  "n.all": "Actualizări",
+  "n.ok": "Am înțeles",
+  "n.more": "Toate actualizările",
+  "n.v": "Versiunea {v}",
+  "o.title": "Ținte și acces",
+  "o.trips": "Curse și ținte",
+  "o.tripsHint": "Cursele vin din OwnerGladiator Hub. Aici fiecare cursă primește o țintă netă, o dată de final și niveluri de bonus.",
+  "o.newTripHow": "O cursă nouă începe în OwnerGladiator Hub: fila „Săptămâna” → 🛣️ Cursă → „+ Cursă nouă…”. Va apărea imediat aici.",
+  "o.lost": "Ținte fără cursă",
+  "o.lostHint": "Cursa acestei ținte a fost desfăcută sau redenumită în Hub. Ținta poate fi ștearsă.",
+  "o.lostQ": "Ștergi ținta „{n}”?",
+  "o.disp": "Dispeceri",
+  "o.dispHint": "Dispecerul intră cu propriul cont și vede cursele, săptămânile, încărcăturile și progresul țintei. Nu poate modifica nimic.",
+  "o.dispAdd": "Invită un dispecer",
+  "o.dispName": "Numele dispecerului (pentru tine)",
+  "o.mkInvite": "Creează o invitație",
+  "o.invHow": "Trimite linkul dispecerului. Cu el își creează propriul cont și îți vede imediat datele. Linkul funcționează o singură dată.",
+  "o.pending": "linkul nu a fost deschis încă",
+  "o.pendingName": "Invitație",
+  "o.joined": "conectat {d}",
+  "o.send": "Trimite",
+  "o.created": "Invitația a fost creată. Trimite linkul dispecerului",
+  "o.rmInvQ": "Ștergi această invitație? Linkul nu va mai funcționa.",
+  "o.label": "Cum te vede dispecerul",
+  "o.labelPh": "De exemplu: Mihail, camionul 12",
+  "o.seen": "ultima vizită {t}",
+  "o.never": "nu a intrat încă",
+  "o.invite": "Copiază linkul de invitație",
+  "o.inviteTxt": "Salut! Acesta este Dispatch Gladiator al meu: curse, statistică și ținta cu bonusul. Deschide linkul și creează-ți contul: {u}",
+  "o.rm": "Retrage accesul",
+  "o.rmQ": "Retragi accesul pentru „{e}”? Nu îți va mai vedea datele.",
+  "j.title": "Conectare cu invitație",
+  "j.ph": "Link de invitație",
+  "j.go": "Conectează",
+  "j.ok": "Acces deschis: {n}",
+  "j.used": "Această invitație a fost deja folosită. Cere proprietarului una nouă",
+  "j.unknown": "Invitația nu a fost găsită: poate că proprietarul a șters-o",
+  "j.own": "Este propria ta invitație. Trimite linkul dispecerului, el va avea contul lui",
+  "j.bad": "Nu pare a fi un link de invitație",
+  "j.how": "Lipește linkul primit de la proprietarul camionului. El deschide accesul la cursele și statistica lui.",
+  "j.err": "Conectarea nu a reușit: {e}",
+  "o.preview": "Vezi cum arată pentru dispecer",
+  "o.previewOn": "Așa vede dispecerul",
+  "o.previewOff": "Înapoi la vederea mea",
+  "o.hub": "Deschide OwnerGladiator Hub",
+  "o.settings": "Setări",
+  "o.lang": "Limba",
+  "o.theme": "Temă",
+  "o.dark": "Întunecată",
+  "o.light": "Luminoasă",
+  "o.pass": "Schimbă parola",
+  "o.out": "Ieși din cont",
+  "o.drivers": "Șoferi",
+  "o.me": "Datele mele",
+  "o.switch": "Ale cui date se afișează",
+  "o.driver": "Șofer",
+  "o.you": "tu",
+  "o.upTo": "bonus până la {a}",
+  "e.edit": "Ținta cursei",
+  "e.start": "Începutul cursei",
+  "e.end": "Finalul planificat",
+  "e.len": "Durata cursei",
+  "e.wk": "{n} săpt.",
+  "e.goal": "Țintă: net pe cursă, $",
+  "e.goalHint": "≈ {a} pe săptămână",
+  "e.goalRef": "Pentru comparație: media ta este {a} net pe săptămână.",
+  "e.bonus": "Bonusul dispecerului",
+  "e.bonusHint": "Se plătește un singur bonus, pentru cel mai înalt nivel atins de cursă.",
+  "e.tPct": "La % din țintă",
+  "e.tAmt": "Bonus, $",
+  "e.tAdd": "Adaugă un nivel",
+  "e.tEq": "= {a} net",
+  "e.note": "Notă pentru dispecer",
+  "e.notePh": "De exemplu: bonusul se plătește după încheierea cursei",
+  "e.extras": "Cheltuielile suplimentare din rezumatul Hub (reparații, rata camionului) scad rezultatul cursei",
+  "e.badDates": "Verifică datele: finalul este înaintea începutului",
+  "e.needStart": "Introdu data de început a cursei",
+  "e.inTrip": "acum în cursă: {n}",
+  "e.delQ": "Ștergi ținta cursei „{n}”? Săptămânile și statistica rămân.",
+  "e.saveTrip": "Salvează ținta",
+  "e.del": "Șterge ținta",
+  "e.weeksIn": "săptămâni în aceste date: {n}",
+  "b.title": "Plata bonusului",
+  "b.paid": "Plătit",
+  "b.unpaid": "Neplătit",
+  "b.none": "Fără bonus",
+  "b.sent": "Bonusul de {a} a fost trimis pe {d}",
+  "b.sentAmt": "Suma trimisă",
+  "b.sentOn": "Data transferului",
+  "b.calc": "Conform nivelurilor de bonus",
+  "b.noneTxt": "Pentru această cursă nu se plătește bonus.",
+  "b.amtNow": "Bonusul la rezultatul actual",
+  "b.amtDone": "Bonusul pentru rezultatul cursei",
+  "b.lvl": "nivelul {p}%",
+  "b.due": "Data plății",
+  "b.dueNone": "nestabilită",
+  "b.in": "peste {n}",
+  "b.today": "astăzi",
+  "b.late": "acum {n}",
+  "b.setDate": "Data plății",
+  "b.chDate": "Schimbă data",
+  "b.markPaid": "Plătit",
+  "b.edit": "Modifică plata",
+  "b.stOpen": "Neplătit",
+  "b.stPaid": "Plătit",
+  "b.stNone": "Fără bonus",
+  "b.dueFld": "Data planificată a plății",
+  "b.dueHint": "Dispecerul vede această dată și starea „Neplătit”. O poți stabili din timp, înainte de finalul cursei. Gol înseamnă că data nu este stabilită.",
+  "b.onFld": "Când s-a plătit (data transferului)",
+  "b.amtFld": "Suma trimisă, $",
+  "b.paidHint": "Dispecerul vede starea „Plătit”, data transferului și suma.",
+  "b.noneHint": "Dispecerul vede că pentru această cursă nu va fi bonus.",
+  "b.qEnd": "finalul cursei",
+  "b.qToday": "astăzi",
+  "b.qYest": "ieri",
+  "b.needOn": "Introdu data transferului",
+  "b.needAmt": "Introdu suma transferului",
+  "b.badDate": "Verifică data",
+  "b.pPaid": "plătit {d}",
+  "b.pDue": "plata {d}",
+  "b.pOpen": "neplătit",
+  "b.pNone": "fără bonus",
+  "x.welcome": "Deocamdată nu este nimic aici",
+  "x.dispHelp": "Ești dispecer? Cere proprietarului camionului linkul de invitație (la el în Dispatch Gladiator: „Ținte și acces” → „Invită un dispecer”) și deschide-l. Sau lipește linkul aici:",
+  "x.ownerHelp": "Ești proprietar? Statistica vine din săptămânile salvate în OwnerGladiator Hub. Salvează prima săptămână și aici va apărea cursa.",
+  "x.loadErr": "Datele nu au putut fi încărcate",
+  "x.retry": "Încearcă din nou",
+  "x.lost": "Accesul la datele acestui șofer a fost închis."
+};
+/* the text for the chosen language, for the few places outside L */
+function lx(ru, en, ro) { return LANG === 'ru' ? ru : LANG === 'ro' ? ro : en; }
 function t(k, v) {
-  var a = L[k], s = a ? a[LANG === 'en' ? 1 : 0] : k;
+  var a = L[k], s = !a ? k : LANG === 'ro' ? (RO[k] || a[1]) : a[LANG === 'en' ? 1 : 0];
   if (v) s = s.replace(/\{(\w+)\}/g, function (m, n) { return v[n] != null ? v[n] : m; });
   return s;
 }
 function pl(n, k) {
   var a = Math.abs(Math.round(num(n))), f;
-  if (LANG === 'ru') { var d = a % 10, h = a % 100; f = (d === 1 && h !== 11) ? '1' : (d >= 2 && d <= 4 && (h < 12 || h > 14)) ? '2' : '5'; } else f = a === 1 ? '1' : '5';
+  if (LANG === 'ru') { var d = a % 10, h = a % 100; f = (d === 1 && h !== 11) ? '1' : (d >= 2 && d <= 4 && (h < 12 || h > 14)) ? '2' : '5'; } else if (LANG === 'ro') f = a === 1 ? '1' : (a === 0 || (a % 100 >= 1 && a % 100 <= 19)) ? '2' : '5'; else f = a === 1 ? '1' : '5';
   return int(n) + ' ' + t('pl.' + k + '.' + f);
 }
 
@@ -1312,24 +1721,25 @@ function fmtDelta(kind, d) {
   if (kind === 'usd') return s + '$' + Math.round(a).toLocaleString('en-US');
   if (kind === 'int') return s + int(a);
   if (kind === 'rate') return s + '$' + a.toFixed(2);
-  if (kind === 'pct1' || kind === 'pct0') return s + a.toFixed(1) + (LANG === 'ru' ? ' пп' : ' pp');
+  if (kind === 'pct1' || kind === 'pct0') return s + a.toFixed(1) + lx(' пп', ' pp', ' pp');
   return s + a.toFixed(1);
 }
 function good(hi, d) { if (hi == null || d == null || Math.abs(d) < 1e-9) return ''; return (hi ? d > 0 : d < 0) ? 'grn' : 'red'; }
-var MON = { ru: ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] };
-function dS(iso) { if (!C.isISO(iso)) return String(iso || ''); var p = iso.split('-'), m = MON[LANG][+p[1] - 1], d = +p[2]; return LANG === 'ru' ? d + ' ' + m : m + ' ' + d; }
+var MON = { ru: ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  ro: ['ian', 'feb', 'mar', 'apr', 'mai', 'iun', 'iul', 'aug', 'sep', 'oct', 'nov', 'dec'] };
+function dS(iso) { if (!C.isISO(iso)) return String(iso || ''); var p = iso.split('-'), m = MON[LANG][+p[1] - 1], d = +p[2]; return LANG !== 'en' ? d + ' ' + m : m + ' ' + d; }
 function dR(a, b) {
   if (!C.isISO(a) || !C.isISO(b)) return dS(a || b);
   if (a === b) return dS(a);
-  if (a.slice(0, 7) === b.slice(0, 7)) { var m = MON[LANG][+a.slice(5, 7) - 1], x = +a.slice(8), y = +b.slice(8); return LANG === 'ru' ? x + '–' + y + ' ' + m : m + ' ' + x + '–' + y; }
+  if (a.slice(0, 7) === b.slice(0, 7)) { var m = MON[LANG][+a.slice(5, 7) - 1], x = +a.slice(8), y = +b.slice(8); return LANG !== 'en' ? x + '–' + y + ' ' + m : m + ' ' + x + '–' + y; }
   return dS(a) + ' – ' + dS(b);
 }
 function dT(ts) {
   var d = new Date(ts); if (isNaN(d)) return '';
   var isoD = C.iso(d), td = C.today(), hm = (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
   if (Date.now() - d.getTime() < 90000 && Date.now() >= d.getTime()) return t('c.now');
-  if (isoD === td) return (LANG === 'ru' ? 'сегодня ' : 'today ') + hm;
-  if (isoD === C.addDays(td, -1)) return (LANG === 'ru' ? 'вчера ' : 'yesterday ') + hm;
+  if (isoD === td) return lx('сегодня ', 'today ', 'azi ') + hm;
+  if (isoD === C.addDays(td, -1)) return lx('вчера ', 'yesterday ', 'ieri ') + hm;
   return dS(isoD) + ' ' + hm;
 }
 
@@ -1578,7 +1988,7 @@ function topBits() {
   else if (S.offline) h += '<div class="alert">' + I.info + '<div class="g">' + t('c.offline') + (S.loadedAt ? ' · ' + t('c.upd', { t: dT(S.loadedAt) }) : '') + '</div></div>';
   if (!isOwn() || ps.length > 1) {
     h += '<div class="who only-m">' + t('o.driver') + ': <b>' + esc(isOwn() ? (S.user.email || '') : viewLabel()) + '</b>' +
-      (ps.length > 1 ? '<button class="chip" data-act="profiles">' + I.users + (LANG === 'ru' ? 'Сменить' : 'Switch') + '</button>' : '') + '</div>';
+      (ps.length > 1 ? '<button class="chip" data-act="profiles">' + I.users + lx('Сменить', 'Switch', 'Schimbă') + '</button>' : '') + '</div>';
   }
   return h;
 }
@@ -1587,7 +1997,7 @@ function joinForm(id) {
     '<button class="btn sm" style="height:46px;flex:none;margin-top:0" data-act="joinGo" data-in="' + id + '">' + t('j.go') + '</button></div><div id="' + id + '-msg" class="msg err" role="status" style="margin-top:6px;text-align:left"></div>';
 }
 function emptyHtml() {
-  if (!isOwn()) return '<div class="empty"><b>' + t('w.none') + '</b>' + (LANG === 'ru' ? 'Как только водитель сохранит первую неделю, здесь появится рейс.' : 'As soon as the driver saves the first week, a trip will appear here.') + '</div>';
+  if (!isOwn()) return '<div class="empty"><b>' + t('w.none') + '</b>' + lx('Как только водитель сохранит первую неделю, здесь появится рейс.', 'As soon as the driver saves the first week, a trip will appear here.', 'Imediat ce șoferul salvează prima săptămână, aici va apărea cursa.') + '</div>';
   return '<div class="empty"><b>' + t('x.welcome') + '</b>' + t('x.dispHelp') + joinForm('jn-e') + '</div>' +
     '<div class="empty">' + t('x.ownerHelp') + '<br><a class="btn o" style="margin-top:12px" href="' + CFG.hub + '">' + I.link + t('o.hub') + '</a></div>' +
     (S.ownersErr ? '<div class="hint" style="text-align:center">' + esc(S.ownersErr) + '</div>' : '');
@@ -1805,7 +2215,7 @@ function tripCard(tr, prev) {
   if (tr.goal > 0) h += '<div class="bar"><i style="width:' + clamp(tr.pct, 0, 100).toFixed(1) + '%' + (tr.pct >= 100 ? ';background:var(--grn)' : '') + '"></i></div>';
   if (tr.pay.show) h += '<div class="pl">' + payPill(tr.pay) + (tr.pay.status === 'none' ? '' : '<span>' + t('k.bonus') + ' <b style="color:var(--tx)">' + usd(tr.pay.status === 'paid' ? tr.pay.paidAmt : tr.bonus.amount) + '</b></span>') + '</div>';
   h += '<div class="ms"><div><span>' + t('k.gross') + '</span><b>' + kusd(a.G) + '</b></div><div><span>' + t('k.grpm') + '</span><b>' + fmt('rate', C.MET.grpm.v(a)) + '</b></div><div><span>' + t('k.nrpm') + '</span><b>' + fmt('rate', C.MET.nrpm.v(a)) + '</b></div><div><span>' + t('k.dhp') + '</span><b>' + fmt('pct0', C.MET.dhp.v(a)) + '</b></div></div>';
-  if (d != null) h += '<div class="sub" style="margin-top:8px"><b class="' + (d >= 0 ? 'grn' : 'red') + '">' + (d >= 0 ? '▲ ' : '▼ ') + fmtDelta('usd', d) + '</b> ' + (LANG === 'ru' ? 'чистыми за неделю к прошлому рейсу' : 'net per week vs the previous trip') + '</div>';
+  if (d != null) h += '<div class="sub" style="margin-top:8px"><b class="' + (d >= 0 ? 'grn' : 'red') + '">' + (d >= 0 ? '▲ ' : '▼ ') + fmtDelta('usd', d) + '</b> ' + lx('чистыми за неделю к прошлому рейсу', 'net per week vs the previous trip', 'net pe săptămână față de cursa anterioară') + '</div>';
   return h + '</button>';
 }
 function tripsTable(ts) {
@@ -1986,12 +2396,15 @@ function checkHtml() {
 function ckPaint() { var e = $('#ck-out'); if (e) e.innerHTML = checkOut(); }
 
 /* ---------- what's new ---------- */
-function newsItem(n) { var i = LANG === 'en' ? 1 : 0; return '<ul class="nws">' + n.items.map(function (x) { return '<li><b>' + esc(x[i][0]) + '</b>' + (x[i][1] ? '<span>' + esc(x[i][1]) + '</span>' : '') + '</li>'; }).join('') + '</ul>'; }
+function newsItem(n) { var i = LANG === 'ro' ? 2 : LANG === 'en' ? 1 : 0; return '<ul class="nws">' + n.items.map(function (x) { x = [x[0], x[1], x[2] || x[1]]; return '<li><b>' + esc(x[i][0]) + '</b>' + (x[i][1] ? '<span>' + esc(x[i][1]) + '</span>' : '') + '</li>'; }).join('') + '</ul>'; }
 function newsSeen() { Store.set('dg_news', VER); }
+/* what this device has not been shown yet; a first visit gets the two newest */
+var UNSEEN = null;
+function unseen() { if (!UNSEEN) { var v = Store.get('dg_news'), i = -1; NEWS.forEach(function (n, k) { if (n.v === v) i = k; }); UNSEEN = NEWS.slice(0, i < 0 ? 2 : Math.max(1, i)); } return UNSEEN; }
 function openNews(all) {
-  newsSeen();
+  var un = unseen(); newsSeen();
   if (all) openSheet(sheetHd(t('n.all')) + NEWS.map(function (n) { return '<h4>' + t('n.v', { v: n.v }) + ' <small class="mut" style="font-family:var(--fb);font-weight:500;font-size:12.5px">' + dS(n.d) + '</small></h4>' + newsItem(n); }).join(''), 'news');
-  else openSheet(sheetHd(t('n.t'), t('n.v', { v: NEWS[0].v }) + ' · ' + dS(NEWS[0].d)) + newsItem(NEWS[0]) + '<button class="btn" data-act="close">' + t('n.ok') + '</button><button class="btn g" data-act="newsAll">' + t('n.more') + '</button>', 'news');
+  else openSheet(sheetHd(t('n.t'), t('n.v', { v: NEWS[0].v }) + ' · ' + dS(NEWS[0].d)) + newsItem({ items: un.reduce(function (o, n) { return o.concat(n.items); }, []) }) + langSeg() + '<button class="btn" data-act="close">' + t('n.ok') + '</button><button class="btn g" data-act="newsAll">' + t('n.more') + '</button>', 'news');
 }
 /* once per device after an update; never over another open window or before the data is on screen */
 function maybeNews() { if (S.user && S.ready && S.viewId && !SHEET && NEWS[0].v === VER && Store.get('dg_news') !== VER) openNews(false); }
@@ -2074,7 +2487,7 @@ function pgMore() {
     }).join('') + '</div></section>';
   }
   var set = '<section>' + sec(t('o.settings')) + '<div class="card menu-list">' +
-    '<button data-act="lang">' + I.globe + t('o.lang') + '<span class="r">' + (LANG === 'ru' ? 'Русский' : 'English') + '</span></button>' +
+    '<button data-act="lang">' + I.globe + t('o.lang') + '<span class="r">' + langName() + '</span></button>' +
     '<button data-act="theme">' + I.sun + t('o.theme') + '<span class="r">' + t(THEME === 'light' ? 'o.light' : 'o.dark') + '</span></button>' +
     '<button data-act="refresh">' + I.refresh + t('c.refresh') + '<span class="r">' + (S.loadedAt ? dT(S.loadedAt) : '') + '</span></button>' +
     '<button data-act="newsAll">' + I.info + t('n.all') + '<span class="r">' + VER + '</span></button>' +
@@ -2100,7 +2513,7 @@ function renderChrome() {
   $('#side').innerHTML = '<div class="side-brand">' + emblem('s') + '<div class="bn">' + WORD + '</div></div>' + who +
     '<nav class="side-nav" aria-label="Dispatch Gladiator">' + NAV.map(function (n) { return '<button data-act="go" data-p="' + n[0] + '"' + (S.page === n[0] ? ' class="on" aria-current="page"' : '') + '>' + I[n[0] === 'more' && own ? 'target' : n[1]] + '<span>' + t(n[0] === 'more' && own ? 'nav.manage' : n[2]) + '</span></button>'; }).join('') + '</nav>' +
     '<div class="side-foot"><button data-act="reloadPage"><span class="sync" id="sync-d"></span>' + t('c.reload') + '</button>' +
-    '<button data-act="theme">' + I.sun + t(THEME === 'light' ? 'o.dark' : 'o.light') + '</button><button data-act="lang">' + I.globe + (LANG === 'ru' ? 'English' : 'Русский') + '</button>' +
+    '<button data-act="theme">' + I.sun + t(THEME === 'light' ? 'o.dark' : 'o.light') + '</button><button data-act="lang">' + I.globe + langName() + '</button>' +
     '<button data-act="signOut">' + I.out + t('o.out') + '</button><div class="side-user">' + esc(S.user ? S.user.email || '' : '') + '</div></div>';
   setSync();
 }
@@ -2130,6 +2543,9 @@ function go(p, noHist) {
 var toastT = null;
 function toast(msg, ms) { var e = $('#toast'); e.textContent = msg; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { e.hidden = true; }, ms || 2600); }
 function applyTheme() { document.documentElement.setAttribute('data-theme', THEME); var m = $('#meta-theme'); if (m) m.setAttribute('content', THEME === 'light' ? '#e9ecf0' : '#0d0f12'); }
+function langName() { return LANGS.filter(function (x) { return x[0] === LANG; })[0][1]; }
+function langSeg() { return '<div class="seg" style="grid-template-columns:repeat(3,1fr);margin-top:4px">' + LANGS.map(function (x) { return '<button class="' + (LANG === x[0] ? 'on' : '') + '" data-act="lang" data-v="' + x[0] + '" lang="' + x[0] + '" aria-pressed="' + (LANG === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>'; }
+function openLang() { openSheet(sheetHd(t('o.lang')) + langSeg(), 'lang'); }
 function applyLang() { document.documentElement.lang = LANG; }
 
 /* ---------------- sheets ---------------- */
@@ -2304,7 +2720,7 @@ function renderPay() {
     /* quick dates count from the trip's end while it is ahead, otherwise from today */
     var fromEnd = C.isISO(PE.base) && PE.base >= td, base = fromEnd ? PE.base : td;
     h += '<label class="fld"><span>' + t('b.dueFld') + '</span><input id="pe-due" class="in" type="date" value="' + esc(PE.due) + '"></label>' +
-      quick('pe-due', [[fromEnd ? t('b.qEnd') : t('b.qToday'), base], ['+3 ' + (LANG === 'ru' ? 'дня' : 'days'), C.addDays(base, 3)], ['+7 ' + (LANG === 'ru' ? 'дней' : 'days'), C.addDays(base, 7)]]) +
+      quick('pe-due', [[fromEnd ? t('b.qEnd') : t('b.qToday'), base], ['+3 ' + lx('дня', 'days', 'zile'), C.addDays(base, 3)], ['+7 ' + lx('дней', 'days', 'zile'), C.addDays(base, 7)]]) +
       '<div class="hint">' + t('b.dueHint') + '</div>';
   } else if (PE.mode === 'paid') {
     h += '<div class="grid2"><label class="fld"><span>' + t('b.onFld') + '</span><input id="pe-on" class="in" type="date" value="' + esc(PE.on) + '"></label>' +
@@ -2415,7 +2831,7 @@ function renderAuth(msg, kind) {
     '<button class="btn" id="au-go" data-act="authGo">' + (up ? t('auth.goUp') : t('auth.goIn')) + '</button>' +
     (!up ? '<button class="btn g" data-act="authForgot">' + t('auth.forgot') + '</button>' : '') +
     '<div class="hint" style="text-align:center">' + t('auth.ownerHint') + '</div>' +
-    '<div class="seg" style="grid-template-columns:1fr 1fr;margin-top:4px"><button class="' + (LANG === 'ru' ? 'on' : '') + '" data-act="lang" data-v="ru">Русский</button><button class="' + (LANG === 'en' ? 'on' : '') + '" data-act="lang" data-v="en">English</button></div></div>';
+    langSeg() + '</div>';
 }
 function authMsg(msg, kind) { var e = $('#au-msg'); if (e) { e.textContent = msg; e.className = 'msg' + (kind ? ' ' + kind : ''); } }
 function authErr(e) {
@@ -2543,7 +2959,13 @@ var ACT = {
   inviteNew: function () { inviteNew(); }, accDel: function (el) { accDel(el.dataset.id); },
   joinOpen: function () { openJoin(); }, joinGo: function (el) { joinGo(el.dataset.in); },
   invite: function (el) { var x = find(D.access, el.dataset.id); if (x) inviteShare(x); },
-  lang: function (el) { LANG = el.dataset.v || (LANG === 'ru' ? 'en' : 'ru'); Store.set('dg_lang', LANG); applyLang(); if (S.user) render(); else renderAuth(); },
+  lang: function (el) {
+    if (!el.dataset.v) { openLang(); return; }
+    LANG = el.dataset.v; Store.set('dg_lang', LANG); applyLang();
+    if (!S.user) { renderAuth(); return; }
+    var k = SHEET && SHEET.kind; render();
+    if (k === 'lang') closeSheet(); else if (k === 'news') openNews(false);      /* the open window switches its language too */
+  },
   theme: function () { THEME = THEME === 'light' ? 'dark' : 'light'; Store.set('dg_theme', THEME); applyTheme(); if (S.user) render(); },
   pass: function () { openPass(); },
   passSave: async function () {
