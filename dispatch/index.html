@@ -20,9 +20,9 @@
     user_drafts.draft_json       the week in progress: the same inputs plus extras and tripName
     a trip (рейс) = the weeks whose tripName is the same after trimming, collapsing spaces and lower-casing
   The maths repeats the Hub's calc(), smWeek() and smCat(): change both sides together.
-  What it owns: tables dg_trips (the owner's goal, bonus levels and bonus payout per trip) and dg_access (dispatcher invitations, last visit, language),
+  What it owns: tables dg_trips (the owner's goal, bonus levels and bonus payout per trip) and dg_access (dispatcher invitations, last visit, language), dg_visits (a dispatcher's visits and sections opened, 90 days),
     dg_trips.bonus_status 'open' | 'paid' | 'none', bonus_due (planned payout date), bonus_paid_on + bonus_paid_amount (what was sent);
-  functions dg_claim(), dg_my_owners() and dg_set_lang(). It never writes to the Hub's tables.
+  functions dg_claim(), dg_my_owners(), dg_set_lang() and dg_visit(). It never writes to the Hub's tables.
 -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -489,6 +489,8 @@ button.lane:active{background:var(--card2)}
 .vd .vt{font-weight:700;font-size:15px}.vd.good .vt{color:var(--grn)}.vd.bad .vt{color:var(--red)}
 .vd .vb{font-family:var(--fd);font-weight:800;font-size:46px;line-height:1}.vd .vb small{font-family:var(--fb);font-weight:500;font-size:13px;color:var(--mut);margin-left:8px}
 .facts div b .grn{color:var(--grn)}.facts div b .red{color:var(--red)}
+.vb0{background:none;border:0;padding:0;text-align:left;color:var(--tx)}
+.hb.vh{grid-template-columns:130px minmax(0,1fr) auto}
 .nws{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
 .nws li{border-left:3px solid var(--acc);padding-left:11px;font-size:14px;line-height:1.4}.nws b{display:block;font-size:15px}.nws span{color:var(--mut)}
 
@@ -1239,6 +1241,10 @@ var L = {
   'o.pending': ['ссылка ещё не открыта', 'link not opened yet'], 'o.pendingName': ['Приглашение', 'Invitation'], 'o.joined': ['подключился {d}', 'connected {d}'], 'o.send': ['Отправить', 'Send'],
   'o.created': ['Приглашение создано. Отправьте ссылку диспетчеру', 'Invitation created. Send the link to your dispatcher'], 'o.rmInvQ': ['Удалить это приглашение? Ссылка перестанет работать.', 'Delete this invitation? The link will stop working.'],
   'o.label': ['Как вас показывать диспетчеру', 'How the dispatcher sees you'], 'o.labelPh': ['Например: Михаил, трак 12', 'For example: Mikhail, truck 12'],
+  'v.t': ['Как пользуется приложением', 'How the app is used'], 'v.d7': ['За 7 дней', 'Last 7 days'], 'v.d30': ['За 30 дней', 'Last 30 days'], 'v.lang': ['Язык', 'Language'], 'v.last': ['Последний визит', 'Last visit'],
+  'v.what': ['Что открывает (30 дней)', 'What is opened (30 days)'], 'v.list': ['Визиты', 'Visits'], 'v.none': ['Визитов ещё нет. История ведётся с 26 декабря 2026 и хранится 90 дней.', 'No visits yet. The history starts on December 26, 2026 and is kept for 90 days.'],
+  'v.min': ['{n} мин', '{n} min'], 'v.lt1': ['меньше минуты', 'under a minute'], 'v.phone': ['телефон', 'phone'], 'v.computer': ['компьютер', 'computer'], 'v.week': ['Неделя подробно', 'Week details'], 'v.time': ['Время показано по вашему часовому поясу.', 'Times are in your time zone.'],
+  'pl.vs.1': ['визит', 'visit'], 'pl.vs.2': ['визита', 'visits'], 'pl.vs.5': ['визитов', 'visits'],
   'o.dlang': ['язык: {l}', 'language: {l}'], 'o.seen': ['заходил {t}', 'last opened {t}'], 'o.never': ['ещё не заходил', 'has not opened it yet'], 'o.invite': ['Скопировать ссылку-приглашение', 'Copy the invitation link'],
   'o.inviteTxt': ['Привет! Это мой Dispatch Gladiator — рейсы, статистика и цель с бонусом. Открой ссылку и создай свой логин: {u}', 'Hi! This is my Dispatch Gladiator — trips, stats and the goal with the bonus. Open the link and create your login: {u}'],
   'o.rm': ['Закрыть доступ', 'Remove access'], 'o.rmQ': ['Закрыть доступ для «{e}»? Он больше не увидит ваши данные.', 'Remove access for “{e}”? He will no longer see your data.'],
@@ -1583,6 +1589,10 @@ var RO = {
   "o.rmInvQ": "Ștergi această invitație? Linkul nu va mai funcționa.",
   "o.label": "Cum te vede dispecerul",
   "o.labelPh": "De exemplu: Mihail, camionul 12",
+  "v.t": "Cum folosește aplicația", "v.d7": "Ultimele 7 zile", "v.d30": "Ultimele 30 de zile", "v.lang": "Limba", "v.last": "Ultima vizită",
+  "v.what": "Ce deschide (30 de zile)", "v.list": "Vizite", "v.none": "Nu există încă vizite. Istoricul începe pe 26 decembrie 2026 și se păstrează 90 de zile.",
+  "v.min": "{n} min", "v.lt1": "sub un minut", "v.phone": "telefon", "v.computer": "calculator", "v.week": "Detalii săptămână", "v.time": "Orele sunt afișate după fusul tău orar.",
+  "pl.vs.1": "vizită", "pl.vs.2": "vizite", "pl.vs.5": "de vizite",
   "o.dlang": "limba: {l}",
   "o.seen": "ultima vizită {t}",
   "o.never": "nu a intrat încă",
@@ -2472,7 +2482,7 @@ function pgMore() {
     if (D.access.length) c2 += '<div class="list" style="margin-bottom:10px">' + D.access.map(function (x) {
       var on = !!x.dispatcher_id, nm = x.dispatcher_name || (on ? x.dispatcher_email : '') || t('o.pendingName');
       var sub = on ? [x.dispatcher_name && x.dispatcher_email ? esc(x.dispatcher_email) : '', x.last_seen_at ? t('o.seen', { t: dT(x.last_seen_at) }) : t('o.never'), langOf(x.dispatcher_lang) ? t('o.dlang', { l: langOf(x.dispatcher_lang) }) : ''].filter(Boolean).join(' · ') : t('o.pending');
-      return '<div class="row"><span class="g"><span class="n">' + esc(nm) + '</span><span class="s">' + sub + '</span></span>' +
+      return '<div class="row"><' + (on ? 'button data-act="visits" data-id="' + esc(x.id) + '" title="' + t('v.t') + '"' : 'span') + ' class="g' + (on ? ' vb0' : '') + '"><span class="n">' + esc(nm) + '</span><span class="s" style="white-space:normal">' + sub + '</span>' + (on ? '<span class="s acc">' + t('v.t') + ' ›</span></button>' : '</span>') +
         (on ? '' : '<button class="btn sm" data-act="invite" data-id="' + esc(x.id) + '" title="' + t('o.invite') + '">' + I.copy + t('o.send') + '</button>') +
         '<button class="ib" style="color:var(--red)" data-act="accDel" data-id="' + esc(x.id) + '" aria-label="' + t('o.rm') + '" title="' + t('o.rm') + '">' + I.trash + '</button></div>';
     }).join('') + '</div>';
@@ -2499,6 +2509,44 @@ function pgMore() {
     '<div class="ver" style="margin-top:10px">Dispatch Gladiator ' + VER + '</div></section>';
   if (own) c2 += set; else c1 += set;
   return '<div class="pg">' + h + '<div class="mcols"><div class="dcol">' + c1 + '</div>' + (c2 ? '<div class="dcol">' + c2 + '</div>' : '') + '</div></div>';
+}
+
+/* ---------- visits: the dispatcher's app reports the section opened; the owner sees the history (dg_visits) ---------- */
+var VIS = { id: '', at: 0, key: '' };
+function uuid() { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return Math.floor(Math.random() * 16).toString(16); }); }
+/* a pause of over 30 minutes starts a new visit; the same section is counted once until another one is opened */
+function track(page) {
+  if (!S.user || !S.ready || !S.viewId || isOwn() || S.offline || document.hidden) return;
+  var now = Date.now(), k = page || (S.page === 'loads' && S.ldTab !== 'list' ? S.ldTab : S.page), who = S.user.id + S.viewId;
+  if (!VIS.id || VIS.who !== who || now - VIS.at > 30 * 60000) VIS = { id: uuid(), who: who, at: 0, key: '' };
+  var fresh = VIS.key !== k;
+  if (!fresh && now - VIS.at < 60000) return;
+  VIS.at = now; VIS.key = k;
+  sb.rpc('dg_visit', { p_visit: VIS.id, p_owner: S.viewId, p_page: fresh ? k : null, p_device: window.innerWidth >= 1000 ? 'computer' : 'phone' }).then(function () {}, function () {});
+}
+var V_NAMES = { trip: 'nav.trip', trips: 'nav.trips', weeks: 'nav.weeks', week: 'v.week', loads: 'nav.loads', map: 'l.tab.map', check: 'l.tab.check', more: 'nav.more' };
+function visitsHtml(x, list) {
+  var now = Date.now(), DAY = 864e5;
+  function since(n) { return list.filter(function (v) { return now - new Date(v.started_at).getTime() < n * DAY; }); }
+  function secs(p) { return Object.keys(p || {}).filter(function (k) { return V_NAMES[k]; }).sort(function (a, b) { return p[b] - p[a]; }); }
+  var m = since(30), sum = {}, h;
+  m.forEach(function (v) { secs(v.pages).forEach(function (k) { sum[k] = (sum[k] || 0) + num(v.pages[k]); }); });
+  var ks = secs(sum), top = ks.length ? sum[ks[0]] : 1;
+  h = '<div class="facts"><div><span>' + t('v.last') + '</span><b>' + (x.last_seen_at ? dT(x.last_seen_at) : '—') + '</b></div><div><span>' + t('v.lang') + '</span><b>' + (langOf(x.dispatcher_lang) || '—') + '</b></div><div><span>' + t('v.d7') + '</span><b>' + pl(since(7).length, 'vs') + '</b></div><div><span>' + t('v.d30') + '</span><b>' + pl(m.length, 'vs') + '</b></div></div>';
+  if (!list.length) return h + '<div class="hint">' + t('v.none') + '</div>';
+  if (ks.length) h += '<h4>' + t('v.what') + '</h4><div>' + ks.map(function (k) { return '<div class="hb vh"><span>' + t(V_NAMES[k]) + '</span><span class="tr"><i style="width:' + Math.round(sum[k] / top * 100) + '%"></i></span><span class="v"><b>' + int(sum[k]) + '</b></span></div>'; }).join('') + '</div>';
+  return h + '<h4>' + t('v.list') + '</h4><div class="list" style="flex:none">' + list.slice(0, 40).map(function (v) {
+    var mins = Math.round((new Date(v.last_at) - new Date(v.started_at)) / 60000);
+    return '<div class="row"><span class="g"><span class="n">' + dT(v.started_at) + '</span><span class="s" style="white-space:normal">' + secs(v.pages).map(function (k) { return t(V_NAMES[k]); }).join(', ') + '</span></span><span class="v"><small>' + (mins > 0 ? t('v.min', { n: mins }) : t('v.lt1')) + (v.device ? '<br>' + t('v.' + v.device) : '') + '</small></span></div>';
+  }).join('') + '</div><div class="hint">' + t('v.time') + '</div>';
+}
+async function openVisits(id) {
+  var x = find(D.access, id); if (!x) return;
+  var hd = sheetHd(esc(x.dispatcher_name || x.dispatcher_email || t('o.pendingName')), t('v.t'));
+  openSheet(hd + '<div class="hint">' + t('auth.wait') + '</div>', 'visits');
+  var r; try { r = await sb.from('dg_visits').select('started_at,last_at,device,pages').eq('access_id', id).order('started_at', { ascending: false }).limit(500); } catch (e) { r = { error: e }; }
+  if (!SHEET || SHEET.kind !== 'visits') return;
+  openSheet(hd + (r.error ? '<div class="msg err">' + t('x.loadErr') + '</div>' : visitsHtml(x, r.data || [])), 'visits');
 }
 
 /* ---------------- frame: header, side menu, tabs ---------------- */
@@ -2531,7 +2579,7 @@ function render() {
   }
   v.innerHTML = !S.ready ? '<div class="pg"><div class="empty">' + t('auth.wait') + '</div></div>' : (PAGES[S.page] || pgTrip)();
   if (S.page === 'loads' && S.ldTab === 'map') paintMap();
-  maybeNews();
+  maybeNews(); track();
   Array.prototype.forEach.call(v.querySelectorAll('.scr[data-end]'), function (e) { e.scrollLeft = e.scrollWidth; });
 }
 function go(p, noHist) {
@@ -2572,6 +2620,7 @@ function sheetHd(title, sub) { return '<div class="hd"><h3>' + title + (sub ? '<
 
 /* one week in detail */
 function openWeek(id) {
+  track('week');
   var m = model(), s = find(m.ws, id); if (!s) return;
   var G = C.MET, h = sheetHd(weekTitle(s) + (s.live ? '<span class="st live">' + t('st.live') + '</span>' : ''), [s.label ? esc(s.label) : '', s.trip ? esc(tripName(s.trip)) : t('w.noTrip')].filter(Boolean).join(' · '));
   if (s.live) h += '<div class="alert b">' + I.info + '<div class="g">' + t('w.liveNote') + (D.draftAt ? ' ' + t('w.liveAt', { t: dT(D.draftAt) }) : '') + '</div></div>';
@@ -2963,6 +3012,7 @@ var ACT = {
   preview: function (el) { S.preview = el.dataset.v === '1'; if (S.preview) go('trip'); else render(); window.scrollTo(0, 0); },
   inviteNew: function () { inviteNew(); }, accDel: function (el) { accDel(el.dataset.id); },
   joinOpen: function () { openJoin(); }, joinGo: function (el) { joinGo(el.dataset.in); },
+  visits: function (el) { openVisits(el.dataset.id); },
   invite: function (el) { var x = find(D.access, el.dataset.id); if (x) inviteShare(x); },
   lang: function (el) {
     if (!el.dataset.v) { openLang(); return; }
@@ -3012,9 +3062,10 @@ window.addEventListener('popstate', function (e) {
   if (SHEET) { closeSheet(true); return; }
   if (S.user) go((e.state && e.state.p) || 'trip', true);
 });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) track(); });
 window.addEventListener('online', function () { refresh(false); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden && S.user && Date.now() - S.loadedAt > 30000) refresh(false); });
-setInterval(function () { if (S.user && !document.hidden && navigator.onLine !== false && Date.now() - S.loadedAt > 80000) refresh(false); }, 90000);
+setInterval(function () { if (!document.hidden) track(SHEET && VIS.key === 'week' ? 'week' : ''); if (S.user && !document.hidden && navigator.onLine !== false && Date.now() - S.loadedAt > 80000) refresh(false); }, 90000);
 
 /* ---------------- start ---------------- */
 function init() {
