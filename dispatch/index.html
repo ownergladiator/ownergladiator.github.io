@@ -20,9 +20,9 @@
     user_drafts.draft_json       the week in progress: the same inputs plus extras and tripName
     a trip (рейс) = the weeks whose tripName is the same after trimming, collapsing spaces and lower-casing
   The maths repeats the Hub's calc(), smWeek() and smCat(): change both sides together.
-  What it owns: tables dg_trips (the owner's goal, bonus levels and bonus payout per trip) and dg_access (dispatcher invitations),
+  What it owns: tables dg_trips (the owner's goal, bonus levels and bonus payout per trip) and dg_access (dispatcher invitations, last visit, language),
     dg_trips.bonus_status 'open' | 'paid' | 'none', bonus_due (planned payout date), bonus_paid_on + bonus_paid_amount (what was sent);
-  functions dg_claim() and dg_my_owners(). It never writes to the Hub's tables.
+  functions dg_claim(), dg_my_owners() and dg_set_lang(). It never writes to the Hub's tables.
 -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -1239,7 +1239,7 @@ var L = {
   'o.pending': ['ссылка ещё не открыта', 'link not opened yet'], 'o.pendingName': ['Приглашение', 'Invitation'], 'o.joined': ['подключился {d}', 'connected {d}'], 'o.send': ['Отправить', 'Send'],
   'o.created': ['Приглашение создано. Отправьте ссылку диспетчеру', 'Invitation created. Send the link to your dispatcher'], 'o.rmInvQ': ['Удалить это приглашение? Ссылка перестанет работать.', 'Delete this invitation? The link will stop working.'],
   'o.label': ['Как вас показывать диспетчеру', 'How the dispatcher sees you'], 'o.labelPh': ['Например: Михаил, трак 12', 'For example: Mikhail, truck 12'],
-  'o.seen': ['заходил {t}', 'last opened {t}'], 'o.never': ['ещё не заходил', 'has not opened it yet'], 'o.invite': ['Скопировать ссылку-приглашение', 'Copy the invitation link'],
+  'o.dlang': ['язык: {l}', 'language: {l}'], 'o.seen': ['заходил {t}', 'last opened {t}'], 'o.never': ['ещё не заходил', 'has not opened it yet'], 'o.invite': ['Скопировать ссылку-приглашение', 'Copy the invitation link'],
   'o.inviteTxt': ['Привет! Это мой Dispatch Gladiator — рейсы, статистика и цель с бонусом. Открой ссылку и создай свой логин: {u}', 'Hi! This is my Dispatch Gladiator — trips, stats and the goal with the bonus. Open the link and create your login: {u}'],
   'o.rm': ['Закрыть доступ', 'Remove access'], 'o.rmQ': ['Закрыть доступ для «{e}»? Он больше не увидит ваши данные.', 'Remove access for “{e}”? He will no longer see your data.'],
   'j.title': ['Подключиться по приглашению', 'Connect with an invitation'], 'j.ph': ['Ссылка-приглашение', 'Invitation link'], 'j.go': ['Подключиться', 'Connect'],
@@ -1583,6 +1583,7 @@ var RO = {
   "o.rmInvQ": "Ștergi această invitație? Linkul nu va mai funcționa.",
   "o.label": "Cum te vede dispecerul",
   "o.labelPh": "De exemplu: Mihail, camionul 12",
+  "o.dlang": "limba: {l}",
   "o.seen": "ultima vizită {t}",
   "o.never": "nu a intrat încă",
   "o.invite": "Copiază linkul de invitație",
@@ -1911,7 +1912,7 @@ async function loadAll(quiet) {
     if (!r[0].error) owners = (r[0].data || []).filter(function (o) { return o.owner_id !== uid; }).map(function (o) { return { id: o.owner_id, label: o.owner_label || '', email: o.owner_email || '' }; });
     else if (isNetErr(r[0].error)) throw r[0].error;
     S.ownersErr = r[0].error ? String(r[0].error.message || r[0].error) : '';
-    S.owners = owners; MINE = r[1]; S.isOwner = hasOwnData(MINE);
+    S.owners = owners; sendLang(); MINE = r[1]; S.isOwner = hasOwnData(MINE);
     var had = S.viewId, want = had || Store.get('dg_view_' + uid), ps = profiles(), joined = !!(claim && claim.ok && find(ps, claim.owner_id));
     if (joined) { want = claim.owner_id; Store.set('dg_view_' + uid, want); S.tripId = null; }
     if (!want || !find(ps, want)) want = (MINE.weeks.length || MINE.trips.length || MINE.access.length || !owners.length) ? uid : owners[0].id;
@@ -2470,7 +2471,7 @@ function pgMore() {
     c2 += '<section>' + sec(t('o.disp')) + '<div class="hint" style="margin-bottom:8px">' + t('o.dispHint') + '</div>';
     if (D.access.length) c2 += '<div class="list" style="margin-bottom:10px">' + D.access.map(function (x) {
       var on = !!x.dispatcher_id, nm = x.dispatcher_name || (on ? x.dispatcher_email : '') || t('o.pendingName');
-      var sub = on ? [x.dispatcher_name && x.dispatcher_email ? esc(x.dispatcher_email) : '', x.last_seen_at ? t('o.seen', { t: dT(x.last_seen_at) }) : t('o.never')].filter(Boolean).join(' · ') : t('o.pending');
+      var sub = on ? [x.dispatcher_name && x.dispatcher_email ? esc(x.dispatcher_email) : '', x.last_seen_at ? t('o.seen', { t: dT(x.last_seen_at) }) : t('o.never'), langOf(x.dispatcher_lang) ? t('o.dlang', { l: langOf(x.dispatcher_lang) }) : ''].filter(Boolean).join(' · ') : t('o.pending');
       return '<div class="row"><span class="g"><span class="n">' + esc(nm) + '</span><span class="s">' + sub + '</span></span>' +
         (on ? '' : '<button class="btn sm" data-act="invite" data-id="' + esc(x.id) + '" title="' + t('o.invite') + '">' + I.copy + t('o.send') + '</button>') +
         '<button class="ib" style="color:var(--red)" data-act="accDel" data-id="' + esc(x.id) + '" aria-label="' + t('o.rm') + '" title="' + t('o.rm') + '">' + I.trash + '</button></div>';
@@ -2543,7 +2544,11 @@ function go(p, noHist) {
 var toastT = null;
 function toast(msg, ms) { var e = $('#toast'); e.textContent = msg; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { e.hidden = true; }, ms || 2600); }
 function applyTheme() { document.documentElement.setAttribute('data-theme', THEME); var m = $('#meta-theme'); if (m) m.setAttribute('content', THEME === 'light' ? '#e9ecf0' : '#0d0f12'); }
-function langName() { return LANGS.filter(function (x) { return x[0] === LANG; })[0][1]; }
+function langOf(c) { var a = LANGS.filter(function (x) { return x[0] === c; })[0]; return a ? a[1] : ''; }
+function langName() { return langOf(LANG); }
+/* the owner sees which language his dispatcher uses (dg_access.dispatcher_lang) */
+var langSent = '';
+function sendLang() { var k = S.user ? S.user.id + LANG : ''; if (!k || !S.owners.length || langSent === k) return; langSent = k; sb.rpc('dg_set_lang', { p_lang: LANG }).then(function (r) { if (r && r.error) langSent = ''; }, function () { langSent = ''; }); }
 function langSeg() { return '<div class="seg" style="grid-template-columns:repeat(3,1fr);margin-top:4px">' + LANGS.map(function (x) { return '<button class="' + (LANG === x[0] ? 'on' : '') + '" data-act="lang" data-v="' + x[0] + '" lang="' + x[0] + '" aria-pressed="' + (LANG === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>'; }
 function openLang() { openSheet(sheetHd(t('o.lang')) + langSeg(), 'lang'); }
 function applyLang() { document.documentElement.lang = LANG; }
@@ -2963,6 +2968,7 @@ var ACT = {
     if (!el.dataset.v) { openLang(); return; }
     LANG = el.dataset.v; Store.set('dg_lang', LANG); applyLang();
     if (!S.user) { renderAuth(); return; }
+    sendLang();
     var k = SHEET && SHEET.kind; render();
     if (k === 'lang') closeSheet(); else if (k === 'news') openNews(false);      /* the open window switches its language too */
   },
