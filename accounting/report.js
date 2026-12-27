@@ -136,7 +136,8 @@ function build(docs, weeks, draft, o) {
   var ds = used.concat(unpaid).map(function (x) { return x.rd; }).sort();
   var rep = { w: w, lang: w.lang, basis: basis, from: from || ds[0] || '', to: to || ds[ds.length - 1] || '', today: o.today || C.today(), name: o.name || '', co: o.co || '', note: String(o.note || '').trim(),
     T: T, income: T.gross + T.income, held: T.ded, own: T.own, exp: r2(T.ded + T.own), profit: T.profit, received: T.net,
-    st: st, oth: oth, ownList: own, unpaid: unpaid, cats: cats, months: months, trips: trips, days: Object.keys(dayset).length, n: used.length };
+    st: st, oth: oth, ownList: own, unpaid: unpaid, cats: cats, months: months, trips: trips, days: Object.keys(dayset).length, n: used.length,
+    gal: st.every(function (x) { return !x.dedBy.fuel || x.gal > 0; }) ? T.gal : 0 };      /* gallons only when every statement has them, else the sum would mislead */
   rep.income = r2(rep.income);
   rep.unpaidSum = r2(unpaid.reduce(function (s, x) { return s + x.amount; }, 0));
   rep.all = st.concat(oth, own, unpaid);
@@ -359,7 +360,7 @@ async function pdf(rep, o) {
       rows.push({ k: 'sum', c: ['', t('total'), '', usd(rep.own), ''] }); table(EC, rows);
     }
     if (rep.unpaid.length) { h2(t('unpaidT')); table(EC, rep.unpaid.map(er).concat([{ k: 'sum', c: ['', t('total'), '', usd(rep.unpaidSum), ''] }])); }
-    var fc = [[t('fSt'), T.stN ? int(T.stN) : ''], [t('fLoads'), T.loads ? int(T.loads) : ''], [t('fMiles'), T.miles ? int(T.miles) : ''], [t('fGal'), T.gal ? int(T.gal) : ''], [t('fDays'), rep.days ? int(rep.days) : '']].filter(function (q) { return q[1]; });
+    var fc = [[t('fSt'), T.stN ? int(T.stN) : ''], [t('fLoads'), T.loads ? int(T.loads) : ''], [t('fMiles'), T.miles ? int(T.miles) : ''], [t('fGal'), rep.gal ? int(rep.gal) : ''], [t('fDays'), rep.days ? int(rep.days) : '']].filter(function (q) { return q[1]; });
     if (fc.length && !(rep.trips.length || T.stN)) fc = [];
     if (fc.length) { h2(t('facts'), '', 70); var fw = CW / fc.length; rect(M, y, CW, 38, K.soft); fc.forEach(function (q, i) { txt(q[0], M + 8 + i * fw, y + 13, { z: 8.3, c: K.mut, max: fw - 12 }); txt(q[1], M + 8 + i * fw, y + 29, { f: 'c', z: 14 }); }); y += 38; }
     if (rep.trips.length) {

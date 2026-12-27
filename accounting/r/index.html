@@ -83,7 +83,7 @@ header img{width:40px;height:40px}h1{font-size:23px}
 </head>
 <body>
 <div class="wrap" id="app"><div class="card big mut" id="ld">Loading…</div></div>
-<script src="../calc.js?v=1"></script><script src="../report.js?v=1"></script>
+<script src="../calc.js?v=1"></script><script src="../report.js?v=2"></script>
 <script>
 (function () {
 'use strict';
@@ -154,7 +154,7 @@ function render() {
   if (r.oth.length) h += '<section class="card"><div class="hd"><h2>' + t('otherInc') + '</h2><span class="r">' + R.usd(T.income) + '</span></div>' + r.oth.map(expRow).join('') + '</section>';
   if (r.ownList.length) h += '<section class="card"><div class="hd"><h2>' + t('ownT') + '</h2><span class="r">' + R.usd(r.own) + '</span></div>' + r.cats.filter(function (c) { return c.list.length; }).sort(function (a, b) { return b.own - a.own; }).map(function (c) { return '<div class="grp"><span>' + esc(w.cat(c.key)) + '</span><span>' + R.usd(c.own) + '</span></div>' + c.list.map(expRow).join(''); }).join('') + '</section>';
   if (r.unpaid.length) h += '<section class="card"><div class="hd"><h2>' + t('unpaidT') + '</h2><span class="r">' + R.usd(r.unpaidSum) + '</span></div>' + r.unpaid.map(expRow).join('') + '</section>';
-  var f = [[t('fSt'), T.stN], [t('fLoads'), T.loads], [t('fMiles'), T.miles], [t('fGal'), T.gal], [t('fDays'), r.days]].filter(function (q) { return q[1]; });
+  var f = [[t('fSt'), T.stN], [t('fLoads'), T.loads], [t('fMiles'), T.miles], [t('fGal'), r.gal], [t('fDays'), r.days]].filter(function (q) { return q[1]; });
   if (f.length) h += '<section class="card pad"><h2 style="margin-bottom:10px">' + t('facts') + '</h2><div class="facts">' + f.map(function (q) { return '<div><span>' + q[0] + '</span><b>' + R.int(q[1]) + '</b></div>'; }).join('') + '</div>' + (r.trips.length ? '<div class="small mut" style="margin-top:10px">' + r.trips.map(function (q) { return esc(q.name) + ': ' + w.d(q.a) + ' – ' + (q.live ? '…' : w.d(q.b)); }).join('<br>') + '</div>' : '') + '</section>';
   h += '<section class="card pad"><h2 style="margin-bottom:6px">' + t('notes') + '</h2><ul>' + r.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></section>';
   h += '<footer>' + (DATA.expires_at ? x('until', { d: w.d(C.iso(new Date(DATA.expires_at))) }) + ' ' : '') + x('live') + '<br>' + x('seen') + ' ' + x('by') + '.</footer>';
