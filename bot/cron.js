@@ -5,11 +5,13 @@ import { localDT, wall, road } from './geo.js';
 import { applyWaiting, frostFor, SERV, B } from './cards.js';
 import { calcSide, hash, sideTz, SIDE, placeOf, dur } from './det.js';
 import { serviceStatus } from './agent.js';
+import { asks } from './ask.js';
 const once = async (u, key) => !!(await insIgnore('tg_sent', { user_id: u.uid, key }));
 const kb = (rows) => ({ reply_markup: { inline_keyboard: rows } });
 export async function tick(u) {
   const run = async (n, f) => { try { await f(); } catch (e) { console.error('cron', n, e?.message); } };
   const { d } = await getDraft(u.uid), L = real(d), on = (k) => u.settings[k] !== false;
+  await run('ask', () => asks(u));
   await run('wait', () => applyWaiting(u));
   await run('stops', async () => {
     for (const { l, i } of L) for (const k of ['pu', 'de']) {

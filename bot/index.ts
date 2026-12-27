@@ -10,6 +10,7 @@ import { chat } from './agent.js';
 import { detMenu, detAct } from './det.js';
 import { iceCard, isIceChat } from './ice.js';
 import { tick, clean } from './cron.js';
+import { asks, askOf, answer, attach, askAct } from './ask.js';
 
 const userOf = (r) => ({ uid: r.user_id, tg: r.tg_id, chat: r.tg_id, tz: r.tz || 'America/Los_Angeles', name: r.name, settings: r.settings || {}, state: r.state || {} });
 const KB = { reply_markup: { keyboard: [[{ text: '📊 Неделя' }, { text: '📦 Грузы' }], [{ text: '⏱ Приехал / Уехал' }, { text: '⚙️ Настройки' }]], resize_keyboard: true, is_persistent: true, input_field_placeholder: 'Файл, вопрос или трата' } };
@@ -27,7 +28,7 @@ const HELLO = (n) => `Привет${n ? ', ' + esc(n) : ''}! Я Gladiator, по�
 «сколько чистыми за рейс?», «кофе 6 баксов», «дай POD по последнему грузу», «трак в Reno, NV», «поменял масло вчера»
 
 Перед записью всегда покажу карточку, а запись можно отменить.`;
-const SET = [['auto', 'Вносить понятные грузы сразу, без кнопки', false], ['appt', 'Погрузки и выгрузки', true], ['det', 'Detention', true], ['pti', 'PTI утром', true], ['frost', 'Мороз по маршруту', true], ['ice', 'Отметки ICE на маршруте', true], ['maint', 'Масло и колодки', true], ['week', 'Итог недели', true], ['stmt', 'Нет стейтмента', true]];
+const SET = [['auto', 'Вносить понятные грузы сразу, без кнопки', false], ['appt', 'Погрузки и выгрузки', true], ['det', 'Detention', true], ['pti', 'PTI утром', true], ['frost', 'Мороз по маршруту', true], ['ice', 'Отметки ICE на маршруте', true], ['maint', 'Масло и колодки', true], ['week', 'Итог недели', true], ['stmt', 'Нет стейтмента', true], ['ask', 'Вопросы бухгалтера', true]];
 const setView = (u) => ({ text: '⚙️ <b>Настройки</b>\nНажми, чтобы включить или выключить.', kb: SET.map(([k, n, d]) => [B(`${(u.settings[k] ?? d) ? '✅' : '⬜️'} ${n}`, 'S:t:' + k)]) });
 
 async function week(u) {
@@ -73,6 +74,7 @@ async function onText(u, m) {
   if (/^\/start/.test(t)) return say(u.chat, HELLO(u.name), KB); if (/^\/help/.test(t) || t === '❓ Помощь') return say(u.chat, HELLO(''), KB);
   if (/^\/week/.test(t) || t === '📊 Неделя') return week(u); if (/^\/loads/.test(t) || t === '📦 Грузы') return loads(u); if (/^\/detention/.test(t) || t === '⏱ Приехал / Уехал') return detMenu(u);
   if (/^\/settings/.test(t) || t === '⚙️ Настройки') { const v = setView(u); return say(u.chat, v.text, { reply_markup: { inline_keyboard: v.kb } }); }
+  if (!src) { const c = await askOf(u, m); if (c) return answer(u, c, t); }
   /* a correction: an answer to a card, or the next message after "fix it" */
   if (!src) {
     const rep = m.reply_to_message?.message_id, aw = u.state.await; let c = null; if (aw?.sv && Date.now() - aw.at < 9e5) { await setState(u, { await: null }); return chat(u, `Поменял ${SERV[aw.sv].n}: ${t}`); }
@@ -87,6 +89,7 @@ async function onMessage(u, m) {
   if (m.location) { if (!(await iceCard(u, m))) await say(u.chat, 'Эта точка не в США.'); return; }
   const f = fileOf(m); if (!f) return m.text ? onText(u, m) : say(u.chat, 'Такое я пока не понимаю. Пришли PDF, фото или текст.');
   typing(u.chat); let files = [f], text = m.caption || ''; if (m.media_group_id) { const a = await album(u, m, f); if (!a) return; files = a.files; text = a.text; }
+  if (!m.forward_origin) { const c = await askOf(u, m); if (c) return attach(u, c, files, text); }
   if (isIceChat(m) && await iceCard(u, m)) return; return take(u, files, text, whoFrom(m));
 }
 /* a chat with the dispatcher: silent there, the card goes to the owner */
@@ -96,7 +99,7 @@ async function onGroup(m) {
 }
 async function onCallback(q) {
   const r = await one('tg_links', { tg_id: q.from.id }); const pop = (t, a) => tg('answerCallbackQuery', { callback_query_id: q.id, text: t || undefined, show_alert: !!a }).catch(() => {}); if (!r || q.message?.chat?.id !== r.tg_id) return pop(''); const u = userOf(r), data = String(q.data || '');
-  if (data.startsWith('D:')) return detAct(u, data, q.message.message_id, pop);
+  if (data.startsWith('D:')) return detAct(u, data, q.message.message_id, pop); if (data.startsWith('A:')) return askAct(u, data, q.message.message_id, pop);
   if (data.startsWith('S:')) {
     const [, a, k] = data.split(':'); if (a === 't') { const s = SET.find((x) => x[0] === k); if (!s) return pop(''); await setSettings(u, { [k]: !(u.settings[k] ?? s[2]) }); await pop(''); const v = setView(u); return editMsg(u.chat, q.message.message_id, v.text, v.kb); }
     if (!SERV[k]) return pop(''); const sv = { ...(u.settings.service || {}) }, td = today(u); await pop(''); if (a === 'done') { sv[k] = { ...(sv[k] || {}), date: td, snooze: '' }; await setSettings(u, { service: sv }); return editMsg(u.chat, q.message.message_id, `✅ Записал: ${SERV[k].n}, ${dm(td)}. Есть чек? Пришли, внесу в Accounting.`, []); }
@@ -136,7 +139,10 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return J(200, { ok: true }); const hook = req.headers.get('x-telegram-bot-api-secret-token'), cron = req.headers.get('x-cron-secret');
   try {
     if (hook && eq(hook, await cfg('webhook_secret'))) { const x = await req.json(), dry = req.headers.get('x-dry') || '', job = als.run({ dry }, () => update(x).catch((e) => console.error('update', e?.message))); if (dry) { await job; return J(200, { ok: true }); } EdgeRuntime.waitUntil(job); return J(200, { ok: true }); }
-    if (cron && eq(cron, await cfg('cron_secret'))) { const b = await req.json().catch(() => ({})), dry = req.headers.get('x-dry') || ''; if (b.op === 'setup') return J(200, await setup(env('SUPABASE_URL') + '/functions/v1/tgbot')); if (b.op === 'check') return J(200, await check()); const job = als.run({ dry }, async () => { for (const r of await sel('tg_links', {})) await tick(userOf(r)).catch((e) => console.error('tick', e?.message)); await clean(); }); if (dry) { await job; return J(200, { ok: true }); } EdgeRuntime.waitUntil(job); return J(200, { ok: true }); }
+    if (cron && eq(cron, await cfg('cron_secret'))) { const b = await req.json().catch(() => ({})), dry = req.headers.get('x-dry') || ''; if (b.op === 'setup') return J(200, await setup(env('SUPABASE_URL') + '/functions/v1/tgbot')); if (b.op === 'check') return J(200, await check());
+      /* the accountant has just asked something: bring it now, not at the next tick */
+      if (b.op === 'ask') { const L = /^[0-9a-f-]{36}$/.test(b.user || '') ? await sel('tg_links', { user_id: b.user }) : [], go = als.run({ dry }, async () => { let n = 0; for (const r of L) n += await asks(userOf(r)).catch((e) => { console.error('ask', e?.message); return 0; }); return n; }); if (dry) return J(200, { ok: true, sent: await go }); EdgeRuntime.waitUntil(go); return J(200, { ok: true }); }
+      const job = als.run({ dry }, async () => { for (const r of await sel('tg_links', {})) await tick(userOf(r)).catch((e) => console.error('tick', e?.message)); await clean(); }); if (dry) { await job; return J(200, { ok: true }); } EdgeRuntime.waitUntil(job); return J(200, { ok: true }); }
   } catch (e) { console.error('serve', e?.message); return J(500, { error: 'failed', why: cron ? e?.message : undefined }); }
   return J(401, { error: 'no' });
 });
