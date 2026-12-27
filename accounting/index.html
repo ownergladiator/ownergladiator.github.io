@@ -20,6 +20,8 @@
   What it reads from the Hub: the trip name and the dates of each saved week (weekly_reports.full_payload, user_drafts.draft_json),
   so the totals can be shown per trip (рейс).
   Reading PDFs: vendor/pdf.min.js (pdf.js 6.2, the legacy build, loaded on the first upload) gives the text with positions, AGParse turns it into numbers.
+  For the accountant: page "acc" builds a PDF, an Excel workbook and a ZIP (report.js, shared with r/index.html) and makes links for him: table ag_shares,
+  opened without an account through the edge function ag-share, page r/. The sums live in calc.js.
   Known formats: datatruck.io "Truck Owner Settlement" and Tekmetric "Invoice for RO #". Other files are filled in by hand.
 -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -453,6 +455,28 @@ section{min-width:0}
 
 
 /* ---------- Accounting Gladiator ---------- */
+.go-acc{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--acc);background:rgba(255,196,0,.07);border-radius:14px;color:var(--tx)}
+.go-acc .g{flex:1;min-width:0}.go-acc b{display:block;font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.1}.go-acc .g span{font-size:12.5px;color:var(--mut)}
+.go-acc svg{width:22px;height:22px;flex:none;color:var(--acc)}.go-acc svg.chev{width:18px;height:18px;color:var(--dim)}
+[data-theme=light] .go-acc svg:first-child{color:var(--acc2)}
+.out{display:flex;align-items:center;gap:12px;width:100%;text-align:left;min-height:64px;padding:10px 14px;border:1px solid var(--line);background:var(--card2);border-radius:14px;color:var(--tx)}
+.out .g{flex:1;min-width:0}.out b{display:block;font-size:15px;font-weight:700}.out .g span{display:block;font-size:12.5px;color:var(--mut);line-height:1.35}
+.out .x{font-family:var(--fd);font-weight:800;font-size:15px;border-radius:9px;width:46px;height:38px;display:flex;align-items:center;justify-content:center;flex:none;background:var(--card);border:1px solid var(--line);color:var(--tx2)}
+.out.main{background:var(--acc);border-color:var(--acc);color:var(--ink)}.out.main .g span{color:var(--ink);opacity:.75}.out.main .x{background:var(--ink);border-color:var(--ink);color:#ffc400}
+.out:active{transform:scale(.985)}.out:disabled{opacity:.55}
+.out>svg{width:20px;height:20px;flex:none;opacity:.6}
+.stack{display:flex;flex-direction:column;gap:10px}
+.iss{border-top:1px solid var(--line2)}.iss:first-child{border-top:0}
+.iss>button{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;border:0;background:none;color:var(--tx);padding:11px 14px}
+.iss>button>svg{width:18px;height:18px;flex:none;margin-top:1px;color:var(--amb)}
+.iss>button .g{flex:1;min-width:0}.iss>button b{display:block;font-size:14px;font-weight:700}.iss>button .g span{display:block;font-size:12.5px;color:var(--mut);line-height:1.4}
+.iss>button svg.chev{color:var(--dim);transition:transform .15s}.iss.on>button svg.chev{transform:rotate(90deg)}
+.iss .in-list{background:var(--bg2);border-top:1px solid var(--line2)}
+.prog{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;background:var(--acc);border-radius:4px;transition:width .2s}
+.shr{padding:12px 14px;border-top:1px solid var(--line2)}.shr:first-child{border-top:0}
+.shr b{font-size:14.5px}.shr .s{font-size:12.5px;color:var(--mut);line-height:1.4;margin-top:1px}.shr .btns{margin-top:9px}.shr .btn{height:40px;font-size:13.5px;padding:0 8px}
+@media (min-width:1000px){.chips.wr{flex-wrap:wrap}}
+.linkbox{font-size:13px;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--tx2);user-select:all;-webkit-user-select:all}
 .hdr .bn{font-size:20px;overflow:hidden;text-overflow:ellipsis}
 .ib.up{background:var(--acc);border-color:var(--acc);color:var(--ink)}
 .dsk{display:none}
@@ -941,203 +965,20 @@ P.layout = layout; P.num = num; P.isoDate = isoDate; P.clean = clean; P.r2 = r2;
 G.AGParse = P;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script>
-/* Accounting Gladiator — the numbers (no DOM). Works in the browser and in Node tests.
-   A document row (table ag_docs): kind = statement | invoice | expense | income, doc_date, amount, title, ref, category, data.
-     statement: amount = Net Pay (what the carrier sent), data = what the PDF says (gross, deductions, loads, ded, fuel ...)
-     invoice:   amount = grand total, data = jobs, fees, paid, vehKind ...
-     expense / income: typed by hand, data = { vehKind, note } */
-(function (G) {
-'use strict';
-var C = {};
-function num(v) {
-  if (typeof v === 'number') return isFinite(v) ? v : 0;
-  var n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, ''));
-  return isNaN(n) ? 0 : n;
-}
-function r2(n) { return Math.round((+n + Number.EPSILON) * 100) / 100; }
-function pad(n) { return (n < 10 ? '0' : '') + n; }
-function isISO(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')); }
-function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-function parseISO(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2], 12, 0, 0); }
-function today() { return iso(new Date()); }
-function addDays(s, n) { var d = parseISO(s); d.setDate(d.getDate() + n); return iso(d); }
-/* what a person typed in a money field: "1,234.56", "1234,56", "$ 12" */
-function parseMoney(s) {
-  s = String(s == null ? '' : s).replace(/[\s$]/g, '').replace(/−/g, '-');
-  if (!s) return NaN;
-  if (s.indexOf(',') >= 0 && s.indexOf('.') >= 0) s = s.replace(/,/g, '');
-  else if (/,\d{1,2}$/.test(s)) s = s.replace(',', '.');
-  else s = s.replace(/,/g, '');
-  var n = parseFloat(s);
-  return isFinite(n) ? r2(n) : NaN;
-}
-
-var DED_KEYS = ['fuel', 'pct', 'ins', 'eld', 'tax', 'lease', 'escrow', 'advance', 'maint', 'other'];
-var CATS = ['maint', 'parts', 'tires', 'equip', 'fuel', 'ins', 'pay', 'reg', 'tolls', 'phone', 'wash', 'office', 'road', 'other'];
-
-/* the day a statement belongs to: the last delivery inside the period, else the end of the period */
-function stDate(d) {
-  d = d || {};
-  if (isISO(d.lastDel) && (!isISO(d.periodEnd) || d.lastDel <= d.periodEnd) && (!isISO(d.periodStart) || d.lastDel >= d.periodStart)) return d.lastDel;
-  return isISO(d.periodEnd) ? d.periodEnd : isISO(d.lastDel) ? d.lastDel : isISO(d.checkDate) ? d.checkDate : isISO(d.billDate) ? d.billDate : '';
-}
-
-/* one row, flattened for sums and lists */
-function norm(r) {
-  var d = r.data && typeof r.data === 'object' ? r.data : {}, k = r.kind;
-  var o = { id: r.id, kind: k, date: String(r.doc_date || ''), amount: r2(num(r.amount)), title: r.title || '', ref: r.ref || '', cat: r.category || '',
-    veh: d.vehKind || '', note: d.note || '', file: r.file_path || '', fileName: r.file_name || '', d: d, at: r.created_at || '' };
-  if (k === 'statement') {
-    o.net = o.amount; o.gross = r2(num(d.gross));
-    o.ded = d.deductions != null ? r2(Math.abs(num(d.deductions))) : r2(o.gross - o.net);
-    o.loadsN = Array.isArray(d.loads) && d.loads.length ? d.loads.length : Math.round(num(d.trips));
-    var m = d.miles || {};
-    o.miles = r2(num(m.total)); o.loaded = r2(num(m.loaded)); o.empty = r2(num(m.empty));
-    o.dedBy = {}; var s = 0;
-    DED_KEYS.forEach(function (key) { var v = d.dedBy ? num(d.dedBy[key]) : 0; if (v) { o.dedBy[key] = r2(v); s += v; } });
-    if (Math.abs(s - o.ded) > 0.011) o.dedBy.other = r2((o.dedBy.other || 0) + o.ded - s);      /* edited by hand: keep the sum honest */
-    var f = d.fuel || {};
-    o.gal = num(f.diesel && f.diesel.gal); o.defGal = num(f.def && f.def.gal);
-    o.fuelDiesel = r2(num(f.diesel && f.diesel.total)); o.fuelTotal = r2(num(f.total)); o.saved = r2(num(f.saved));
-    o.fills = Array.isArray(f.tx) ? f.tx.filter(function (x) { return /diesel/i.test(x.product || ''); }).length : 0;
-    o.pStart = d.periodStart || ''; o.pEnd = d.periodEnd || ''; o.check = d.checkDate || '';
-  } else if (k === 'invoice') {
-    o.total = o.amount; o.paid = d.paid !== false;
-    o.labor = r2(num(d.labor)); o.parts = r2(num(d.parts)); o.fees = r2(num(d.feesTotal) + num(d.tax));
-    if (!o.cat) o.cat = 'maint';
-  } else if (k === 'expense') {
-    if (!o.cat) o.cat = 'other';
-  }
-  return o;
-}
-
-function totals(list) {
-  var t = { n: 0, stN: 0, invN: 0, expN: 0, incN: 0, gross: 0, ded: 0, net: 0, income: 0, service: 0, manual: 0, own: 0, profit: 0,
-    miles: 0, loaded: 0, empty: 0, loads: 0, gal: 0, defGal: 0, fuelDiesel: 0, fuelTotal: 0, saved: 0, fills: 0,
-    dedBy: {}, ownBy: {}, unpaid: 0, unpaidN: 0, labor: 0, parts: 0, fees: 0, truck: 0, trailer: 0, general: 0 };
-  (list || []).forEach(function (o) {
-    t.n++;
-    if (o.kind === 'statement') {
-      t.stN++; t.gross += o.gross; t.ded += o.ded; t.net += o.net; t.miles += o.miles; t.loaded += o.loaded; t.empty += o.empty; t.loads += o.loadsN;
-      t.gal += o.gal; t.defGal += o.defGal; t.fuelDiesel += o.fuelDiesel; t.fuelTotal += o.fuelTotal; t.saved += o.saved; t.fills += o.fills;
-      Object.keys(o.dedBy).forEach(function (k) { t.dedBy[k] = (t.dedBy[k] || 0) + o.dedBy[k]; });
-    } else if (o.kind === 'income') { t.incN++; t.income += o.amount; }
-    else {
-      if (o.kind === 'invoice') { t.invN++; t.service += o.amount; t.labor += o.labor; t.parts += o.parts; t.fees += o.fees; if (!o.paid) { t.unpaid += o.amount; t.unpaidN++; } }
-      else { t.expN++; t.manual += o.amount; }
-      t.ownBy[o.cat] = (t.ownBy[o.cat] || 0) + o.amount;
-      if (o.veh === 'truck') t.truck += o.amount; else if (o.veh === 'trailer') t.trailer += o.amount; else t.general += o.amount;
-    }
-  });
-  t.own = t.service + t.manual;
-  t.profit = t.net + t.income - t.own;
-  ['gross', 'ded', 'net', 'income', 'service', 'manual', 'own', 'profit', 'miles', 'loaded', 'empty', 'fuelDiesel', 'fuelTotal', 'saved', 'unpaid', 'labor', 'parts', 'fees', 'truck', 'trailer', 'general']
-    .forEach(function (k) { t[k] = r2(t[k]); });
-  Object.keys(t.dedBy).forEach(function (k) { t.dedBy[k] = r2(t.dedBy[k]); });
-  Object.keys(t.ownBy).forEach(function (k) { t.ownBy[k] = r2(t.ownBy[k]); });
-  t.rpm = t.miles > 0 ? t.gross / t.miles : null;                 /* gross per mile, all miles */
-  t.netPm = t.miles > 0 ? t.net / t.miles : null;
-  t.profitPm = t.miles > 0 ? t.profit / t.miles : null;
-  t.margin = t.gross > 0 ? t.profit / t.gross * 100 : null;
-  t.netPct = t.gross > 0 ? t.net / t.gross * 100 : null;
-  t.dedPct = t.gross > 0 ? t.ded / t.gross * 100 : null;
-  t.mpg = t.gal > 0 && t.miles > 0 ? t.miles / t.gal : null;
-  t.fuelPrice = t.gal > 0 ? t.fuelDiesel / t.gal : null;
-  t.perLoad = t.loads > 0 ? t.gross / t.loads : null;
-  t.dhPct = t.miles > 0 ? t.empty / t.miles * 100 : null;
-  t.fuelPm = t.miles > 0 && t.dedBy.fuel ? t.dedBy.fuel / t.miles : null;
-  return t;
-}
-
-/* where the gross went: the carrier's deductions, then the owner's own costs, then what is left */
-function breakdown(t) {
-  var out = [];
-  DED_KEYS.forEach(function (k) { if (t.dedBy[k] > 0.005) out.push({ grp: 'ded', key: k, v: t.dedBy[k] }); });
-  Object.keys(t.ownBy).sort(function (a, b) { return t.ownBy[b] - t.ownBy[a]; }).forEach(function (k) { if (t.ownBy[k] > 0.005) out.push({ grp: 'own', key: k, v: t.ownBy[k] }); });
-  var base = t.gross + t.income;
-  if (t.profit > 0.005) out.push({ grp: 'profit', key: 'profit', v: t.profit });
-  out.forEach(function (x) { x.pct = base > 0 ? x.v / base * 100 : null; });
-  return out;
-}
-
-/* ---------- periods ---------- */
-function tripKey(n) { return String(n == null ? '' : n).replace(/\s+/g, ' ').trim().slice(0, 60).toLowerCase(); }
-/* trips (рейсы) come from OwnerGladiator Hub: the weeks that carry the same trip name.
-   weeks: [{ week_end_date, tripName, weekFrom, weekTo, startDate, endDate }], draft: the week in progress (same fields) */
-function trips(weeks, draft) {
-  var by = {}, list = [];
-  function add(w, live) {
-    if (!w) return;
-    var key = tripKey(w.tripName); if (!key) return;
-    var b = isISO(w.weekTo) ? w.weekTo : isISO(w.endDate) ? w.endDate : isISO(w.week_end_date) ? w.week_end_date : '';
-    var a = isISO(w.weekFrom) ? w.weekFrom : isISO(w.startDate) ? w.startDate : (b ? addDays(b, -7) : '');
-    if (live && !b && a) b = addDays(a, 7);
-    if (!a || !b) return;
-    if (b < a) { var x = a; a = b; b = x; }
-    var tr = by[key];
-    if (!tr) { tr = by[key] = { id: key, name: String(w.tripName).replace(/\s+/g, ' ').trim(), a: a, b: b, weeks: 0, live: false }; list.push(tr); }
-    if (a < tr.a) tr.a = a; if (b > tr.b) tr.b = b;
-    tr.weeks++; if (live && !ended[key]) tr.live = true;
-  }
-  /* trips finished in the Hub with 🏁 are no longer "ongoing" */
-  var ended = draft && draft.tripsEnded && typeof draft.tripsEnded === 'object' ? draft.tripsEnded : {};
-  if (typeof ended === 'string') { try { ended = JSON.parse(ended) || {}; } catch (e) { ended = {}; } }
-  var e2 = {}; Object.keys(ended).forEach(function (k) { e2[tripKey(k)] = ended[k]; }); ended = e2;
-  (weeks || []).forEach(function (w) { add(w, false); });
-  if (draft && tripKey(draft.tripName)) add(draft, true);
-  list.sort(function (x, y) { return x.a < y.a ? -1 : x.a > y.a ? 1 : 0; });
-  /* costs paid while getting ready (up to 3 weeks before leaving, never reaching into the previous trip) count for the trip */
-  list.forEach(function (tr, i) {
-    var from = addDays(tr.a, -21);
-    if (i > 0 && list[i - 1].b >= from) from = addDays(list[i - 1].b, 1);
-    tr.from = from > tr.a ? tr.a : from;
-  });
-  return list;
-}
-function inTrip(o, tr) {
-  if (!o.date) return false;
-  if (o.kind === 'statement') return o.date >= tr.a && o.date <= tr.b;
-  return o.date >= tr.from && o.date <= tr.b;
-}
-function months(docs) { var s = {}; docs.forEach(function (o) { if (o.date) s[o.date.slice(0, 7)] = 1; }); return Object.keys(s).sort(); }
-function years(docs) { var s = {}; docs.forEach(function (o) { if (o.date) s[o.date.slice(0, 4)] = 1; }); return Object.keys(s).sort(); }
-/* per = { mode: 'all' | 'trip' | 'month' | 'year', id } */
-function pick(docs, per, tripList) {
-  if (!per || per.mode === 'all') return docs.slice();
-  if (per.mode === 'trip') {
-    var tr = null; (tripList || []).forEach(function (x) { if (x.id === per.id) tr = x; });
-    return tr ? docs.filter(function (o) { return inTrip(o, tr); }) : [];
-  }
-  var n = per.mode === 'month' ? 7 : 4;
-  return docs.filter(function (o) { return o.date.slice(0, n) === per.id; });
-}
-/* the rows of the table under the totals: by month for a year or all time, by statement inside a month or a trip */
-function groupBy(list, keyFn) {
-  var by = {}, keys = [];
-  list.forEach(function (o) { var k = keyFn(o); if (k == null) return; if (!by[k]) { by[k] = []; keys.push(k); } by[k].push(o); });
-  keys.sort();
-  return keys.map(function (k) { return { key: k, t: totals(by[k]) }; });
-}
-
-C.num = num; C.r2 = r2; C.pad = pad; C.isISO = isISO; C.iso = iso; C.parseISO = parseISO; C.today = today; C.addDays = addDays; C.parseMoney = parseMoney;
-C.DED_KEYS = DED_KEYS; C.CATS = CATS; C.stDate = stDate; C.norm = norm; C.totals = totals; C.breakdown = breakdown;
-C.tripKey = tripKey; C.trips = trips; C.inTrip = inTrip; C.months = months; C.years = years; C.pick = pick; C.groupBy = groupBy;
-G.AGCalc = C;
-})(typeof window !== 'undefined' ? window : globalThis);
-</script>
+<script src="calc.js?v=1"></script>
+<script src="report.js?v=1"></script>
 <script>
 (function () {
 'use strict';
-/* Accounting Gladiator — app (UI, sync, sign-in). Reading PDFs is window.AGParse, all sums are window.AGCalc. */
-var C = window.AGCalc, P = window.AGParse;
+/* Accounting Gladiator — app (UI, sync, sign-in). Reading PDFs is window.AGParse, all sums are window.AGCalc, the accountant's package is window.AGReport. */
+var C = window.AGCalc, P = window.AGParse, RP = window.AGReport;
 var CFG = {
   url: 'https://cbbqnocjrcalatlcjvzz.supabase.co',
   key: 'sb_publishable_Koz8o_b4AjrHqcH1qCxYEA_cJNKn6l3',
   bucket: 'ag-docs',
   hub: 'https://ownergladiator.github.io/', dispatch: 'https://ownergladiator.github.io/dispatch/', money: 'https://ownergladiator.github.io/money/'
 };
-var VER = '1.1';
+var VER = '1.2';
 
 /* ---------------- small helpers ---------------- */
 var Store = { mem: {},
@@ -1183,6 +1024,35 @@ var L = {
   'o.apps': ['Другие приложения', 'Other apps'], 'o.acc': ['Аккаунт', 'Account'], 'o.docs': ['Документов в базе', 'Documents stored'],
   'o.how': ['Как это работает', 'How it works'],
   'o.howT': ['Загрузите PDF — приложение само поймёт, что это: стейтмент от компании (Truck Owner Settlement) или инвойс сервиса. Из стейтмента берутся период, грузы, мили, все удержания, топливо и Net Pay. Из инвойса — дата, техника, работы, запчасти, итог и оплата. Сам PDF сохраняется, его можно открыть позже. Если формат незнакомый — суммы можно ввести вручную, файл всё равно прикрепится.', 'Upload a PDF and the app works out what it is: a carrier statement (Truck Owner Settlement) or a shop invoice. From a statement it takes the period, loads, miles, every deduction, fuel and Net Pay. From an invoice: the date, the vehicle, labor, parts, the total and the payment. The PDF itself is kept and can be opened later. If the format is unknown, type the amounts by hand — the file is still attached.'],
+
+  'nav.acc': ['Для бухгалтера', 'For the accountant'],
+  'a.go': ['PDF с чеками, Excel или ссылка — за любые даты', 'PDF with receipts, Excel or a link — for any dates'],
+  'a.per': ['За какой период', 'Which period'], 'a.from': ['С', 'From'], 'a.to': ['По', 'To'], 'a.q': ['{q} кв. {y}', 'Q{q} {y}'],
+  'a.basis': ['Считать стейтменты', 'Count statements'], 'a.pay': ['По дате выплаты', 'By payout date'], 'a.doc': ['По неделе работы', 'By week worked'],
+  'a.payH': ['Для налогов обычно смотрят, когда деньги пришли. Неоплаченные инвойсы в расходы не входят.', 'For taxes what usually matters is when the money came in. Unpaid invoices are left out of the costs.'],
+  'a.docH': ['Как на странице «Итоги»: по последней доставке недели, неоплаченные инвойсы тоже в расходах.', 'As on the Summary page: by the last delivery of the week, unpaid invoices are counted too.'],
+  'a.inc': ['Доход (gross)', 'Income (gross)'], 'a.exp': ['Расходы', 'Expenses'], 'a.prof': ['Прибыль', 'Profit'], 'a.held': ['удержано {a}', 'withheld {a}'], 'a.own': ['+ свои {a}', '+ own {a}'], 'a.bank': ['на счёт {a}', 'received {a}'],
+  'a.files': ['Документов с файлами: {a} из {b}', 'Documents with files: {a} of {b}'],
+  'a.check': ['Проверка перед отправкой', 'Check before sending'], 'a.ok': ['Всё на месте: чеки приложены, недели закрыты.', 'All set: receipts attached, no weeks missing.'],
+  'a.due': ['Не отмечено оплаченным: {n}', 'Not marked as paid: {n}'], 'a.dueS': ['{a} не войдёт в расходы. Если уже оплачено, откройте и отметьте.', '{a} stays out of the costs. If it is paid, open it and mark it.'], 'a.dueS2': ['{a} уже учтено в расходах.', '{a} is already in the costs.'],
+  'a.noFile': ['Без чека: {n}', 'Without a receipt: {n}'], 'a.noFileS': ['На {a}. Откройте запись и прикрепите фото или PDF.', '{a} in total. Open an entry and attach a photo or a PDF.'],
+  'a.stNo': ['Стейтменты без PDF: {n}', 'Statements without a PDF: {n}'], 'a.stNoS': ['Цифры в отчёте есть, самого документа нет.', 'The numbers are in the report, the document itself is not.'],
+  'a.weeks': ['Нет стейтмента: {n}', 'No statement for: {n}'], 'a.weeksS': ['В OwnerGladiator Hub за {d} есть грузы, а стейтмента здесь нет.', 'OwnerGladiator Hub has loads for {d}, but there is no statement here.'],
+  'a.other': ['В категории «Прочее»: {n}', 'In the “Other” category: {n}'], 'a.otherS': ['Выберите точную категорию, и бухгалтер не будет переспрашивать.', 'Pick an exact category and the accountant will not have to ask.'],
+  'a.send': ['Файлы для бухгалтера', 'Files for the accountant'], 'a.lang': ['Язык отчёта', 'Report language'], 'a.co': ['Компания', 'Company'], 'a.name': ['Имя', 'Name'], 'a.note': ['Сообщение бухгалтеру', 'Message to the accountant'], 'a.noteP': ['Необязательно: что важно знать', 'Optional: anything worth knowing'],
+  'a.stm': ['Приложить PDF стейтментов компании', 'Attach the carrier statement PDFs'],
+  'a.pdf': ['PDF с чеками', 'PDF with receipts'], 'a.pdfS': ['Один файл: итоги, приходы, расходы и сами чеки', 'One file: totals, income, expenses and the receipts'],
+  'a.xlsx': ['Excel', 'Excel'], 'a.xlsxS': ['Таблицы с формулами, чтобы не вбивать цифры руками', 'Sheets with formulas, nothing to retype'], 'a.zip': ['Архив со всеми файлами', 'Archive with all files'], 'a.zipS': ['PDF, Excel и оригиналы чеков по папкам', 'PDF, Excel and the original receipts in folders'],
+  'a.empty': ['За эти даты документов нет', 'No documents for these dates'], 'a.busy': ['Собираю: {n}', 'Building: {n}'], 'a.step': ['Документы: {a} из {b}', 'Documents: {a} of {b}'], 'a.prep': ['Готовлю…', 'Preparing…'],
+  'a.ready': ['Готово', 'Ready'], 'a.share': ['Отправить', 'Send'], 'a.down': ['Скачать', 'Download'], 'a.open': ['Открыть', 'Open'], 'a.size': ['{s} МБ', '{s} MB'], 'a.pages': ['страниц: {n}', '{n} pages'], 'a.docsIn': ['документов внутри: {n}', '{n} documents inside'],
+  'a.bad': ['Не удалось вложить: {n}. Проверьте интернет и попробуйте ещё раз.', 'Could not be added: {n}. Check the connection and try again.'], 'a.big': ['Файл больше 20 МБ, почта может его не принять. Проще отправить ссылку.', 'The file is over 20 MB and email may refuse it. A link is easier.'],
+  'a.link': ['Ссылка для бухгалтера', 'A link for the accountant'], 'a.linkS': ['Бухгалтер открывает её без регистрации, видит цифры и чеки и сам скачивает файлы. Новые чеки за этот период появляются у него сами.', 'The accountant opens it without an account, sees the numbers and receipts and downloads the files. New receipts for the period show up there by themselves.'],
+  'a.new': ['Создать ссылку', 'Create a link'], 'a.who': ['Для кого', 'Who it is for'], 'a.whoP': ['Например: Анна, бухгалтер', 'E.g. Anna, accountant'], 'a.till': ['Сколько работает', 'How long it works'], 'a.d30': ['30 дней', '30 days'], 'a.d90': ['90 дней', '90 days'], 'a.d365': ['Год', 'A year'], 'a.dN': ['Без срока', 'No limit'],
+  'a.warn': ['Цифры и чеки за этот период увидит любой, у кого есть ссылка. Отключить её можно в любой момент.', 'Anyone who has the link sees the numbers and receipts for this period. You can turn it off at any time.'],
+  'a.made': ['Ссылка готова', 'The link is ready'], 'a.copy': ['Копировать', 'Copy'], 'a.copied': ['Ссылка скопирована', 'Link copied'], 'a.off': ['Отключить', 'Turn off'], 'a.offSure': ['Точно?', 'Sure?'], 'a.offOk': ['Ссылка отключена', 'The link is off'],
+  'a.until': ['работает до {d}', 'works until {d}'], 'a.noend': ['без срока', 'no end date'], 'a.over': ['срок вышел', 'expired'], 'a.seen': ['открывали {n}, последний раз {d}', 'opened {n}, last on {d}'], 'a.unseen': ['ещё не открывали', 'not opened yet'],
+  'a.msg': ['Доходы и расходы, {p}. Цифры, чеки, PDF и Excel здесь:', 'Income and expenses, {p}. Numbers, receipts, PDF and Excel are here:'],
+  'pl.time.1': ['раз', 'time'], 'pl.time.2': ['раза', 'times'], 'pl.time.5': ['раз', 'times'],
 
   'p.trip': ['Рейс', 'Trip'], 'p.month': ['Месяц', 'Month'], 'p.year': ['Год', 'Year'], 'p.all': ['Всё время', 'All time'], 'p.allS': ['Всё', 'All'],
   'p.none': ['Нет данных', 'No data'], 'p.live': ['идёт', 'ongoing'], 'p.tripHint': ['Рейсы берутся из OwnerGladiator Hub. Расходы за 3 недели до выезда считаются в рейс.', 'Trips come from OwnerGladiator Hub. Costs paid up to 3 weeks before leaving count for the trip.'],
@@ -1302,6 +1172,7 @@ var I = {
   key: ic('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>'), out: ic('<path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4M10 16l-4-4 4-4M6 12h10"/>'), link: ic('<path d="M14 5h5v5M19 5l-8 8"/><path d="M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4"/>'),
   info: ic('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'), trash: ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'), refresh: ic('<path d="M20 11a8 8 0 10-2.3 6.3"/><path d="M20 4v7h-7"/>'),
   file: ic('<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4"/>', 1.9), check: ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 2.4), down: ic('<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/>', 2.1),
+  acc: ic('<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 7.5h8M8 12h.01M12 12h.01M16 12h.01M8 16.5h.01M12 16.5h.01M16 16.5h.01"/>', 2.1), share: ic('<path d="M12 15V4M8 8l4-4 4 4"/><path d="M6 11H5v9h14v-9h-1"/>'), copy: ic('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0014.5 4h-9A1.5 1.5 0 004 5.5v9A1.5 1.5 0 005.5 16H8"/>'),
   clip: ic('<path d="M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.5 3.5 0 015 5L10 17.5a2 2 0 01-3-3l7.5-7.5"/>', 1.9), warn: ic('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>')
 };
 var EMB = {
@@ -1324,7 +1195,7 @@ var WORD = 'Accounting<b>Gladiator</b>';
 /* ---------------- state ---------------- */
 var S = {
   user: null, page: 'home', per: null, chart: Store.get('ag_chart') || 'gross', svF: 'all', fuelOpen: false, allRows: {},
-  authMode: 'in', authEmail: '', loading: false, err: '', offline: false, loadedAt: 0, ready: false, stale: false, loaded: false
+  acc: null, accOpen: {}, links: null, authMode: 'in', authEmail: '', loading: false, err: '', offline: false, loadedAt: 0, ready: false, stale: false, loaded: false
 };
 var D = { docs: [], weeks: [], draft: null };   /* rows as stored: ag_docs + the trip names of OwnerGladiator Hub */
 var M = null;                                   /* derived: flattened documents, trips, months, years */
@@ -1351,7 +1222,7 @@ function loadCache() {
 async function fetchHub(uid) {
   try {
     var r = await Promise.all([
-      sb.from('weekly_reports').select('week_end_date,tripName:full_payload->>tripName,weekFrom:full_payload->>weekFrom,weekTo:full_payload->>weekTo,startDate:full_payload->>startDate,endDate:full_payload->>endDate').eq('user_id', uid),
+      sb.from('weekly_reports').select('week_end_date,gross:gross_revenue,tripName:full_payload->>tripName,weekFrom:full_payload->>weekFrom,weekTo:full_payload->>weekTo,startDate:full_payload->>startDate,endDate:full_payload->>endDate').eq('user_id', uid),
       sb.from('user_drafts').select('tripName:draft_json->>tripName,weekFrom:draft_json->>weekFrom,weekTo:draft_json->>weekTo,tripsEnded:draft_json->tripsEnded').eq('user_id', uid).maybeSingle()
     ]);
     if (r[0].error) return null;
@@ -1611,7 +1482,7 @@ function pgHome() {
   var list = curDocs(), T = C.totals(list);
   h += periodHtml(list);
   if (!list.length) return '<div class="pg">' + h + '<div class="empty">' + t('h.emptyPer') + '</div>' + unpaidHtml() + '</div>';
-  h += heroHtml(T) + unpaidHtml() + kpiHome(T);
+  h += heroHtml(T) + unpaidHtml() + kpiHome(T) + goAcc();
   h += '<div class="dgrid g-2">' + breakdownHtml(T) + chartHtml(list) + '</div>' + tableHtml(list);
   var n = S.allRows.home ? list.length : 6;
   h += '<section>' + sec(t('h.recent'), list.length > 6 ? '<button class="lnk" data-act="allRows" data-k="home">' + (S.allRows.home ? t('c.less') : t('c.more', { n: list.length })) + '</button>' : '') + '<div class="list">' + list.slice(0, n).map(docRow).join('') + '</div></section>';
@@ -1666,10 +1537,173 @@ function pgExp() {
   return '<div class="pg">' + h + monthList(list, function (o) { return o.kind === 'income' ? o.amount : -o.amount; }) + '</div>';
 }
 
+/* ---------------- for the accountant: pick the dates, check what is missing, hand it over ---------------- */
+function goAcc() { return '<button class="go-acc only-m" data-act="go" data-p="acc">' + I.acc + '<span class="g"><b>' + t('nav.acc') + '</b><span>' + t('a.go') + '</span></span>' + ic('<path d="M9 6l6 6-6 6"/>').replace('<svg', '<svg class="chev"') + '</button>'; }
+var CHEV = ic('<path d="M9 6l6 6-6 6"/>').replace('<svg', '<svg class="chev"');
+function accKey() { return 'ag_acc_' + S.user.id; }
+/* the choices are kept on this device; the dates are not (a preset is) */
+function acc() {
+  if (S.acc) return S.acc;
+  var a = null; try { a = JSON.parse(Store.get(accKey()) || 'null'); } catch (e) { a = null; }
+  a = Object.assign({ pre: '', basis: 'pay', lang: 'en', stm: true, note: '' }, a || {}); a.from = a.to = '';
+  /* the names come from the papers until he types his own */
+  var m = model(), co = '', nm = '';
+  m.docs.forEach(function (o) { if (!co && o.kind === 'invoice' && o.d.client) co = String(o.d.client).trim(); if (!nm && o.kind === 'statement' && o.d.vendor) nm = nice(o.d.vendor); });
+  if (a.co == null) a.co = co; if (a.name == null) a.name = nm;
+  S.acc = a; var ps = accPresets();
+  if (!ps.some(function (p) { return p.id === a.pre; })) {      /* before the tax deadline it is last year that is asked for */
+    var y = +C.today().slice(0, 4), md = C.today().slice(5), last = 'y' + (y - 1);
+    a.pre = md < '04-20' && ps.some(function (p) { return p.id === last; }) ? last : ps.some(function (p) { return p.id === 'y' + y; }) ? 'y' + y : ps[0].id;
+  }
+  accPreset(a.pre); return a;
+}
+function accSave() { var a = S.acc; if (!a) return; Store.set(accKey(), JSON.stringify({ pre: a.pre, basis: a.basis, lang: a.lang, stm: a.stm, note: a.note, co: a.co, name: a.name })); }
+/* years, quarters and months that have documents, the newest first */
+function accPresets() {
+  var a = S.acc, seen = {}, y = [], q = [], m = [];
+  model().docs.forEach(function (o) {
+    var d = RP.repDate(o, a.basis); if (!C.isISO(d)) return;
+    var yy = d.slice(0, 4), qq = Math.ceil(+d.slice(5, 7) / 3), ym = d.slice(0, 7);
+    if (!seen[yy]) { seen[yy] = 1; y.push({ id: 'y' + yy, n: yy, k: yy }); }
+    if (!seen[yy + 'q' + qq]) { seen[yy + 'q' + qq] = 1; q.push({ id: 'q' + yy + qq, n: t('a.q', { q: qq, y: yy }), k: yy + qq }); }
+    if (!seen[ym]) { seen[ym] = 1; m.push({ id: 'm' + ym, n: monthName(ym, true), k: ym }); }
+  });
+  function s(l) { return l.sort(function (b, c) { return b.k < c.k ? 1 : -1; }); }
+  return s(y).concat(s(q).slice(0, 4), s(m).slice(0, 12), [{ id: 'all', n: t('p.all') }]);
+}
+function lastDay(ym) { var d = C.parseISO(ym + '-28'); d.setMonth(d.getMonth() + 1, 1); d.setDate(0); return C.iso(d); }
+function accPreset(id) {
+  var a = S.acc; a.pre = id;
+  if (id.charAt(0) === 'y') { a.from = id.slice(1) + '-01-01'; a.to = id.slice(1) + '-12-31'; }
+  else if (id.charAt(0) === 'q') { var y = id.slice(1, 5), q = +id.slice(5); a.from = y + '-' + C.pad(q * 3 - 2) + '-01'; a.to = lastDay(y + '-' + C.pad(q * 3)); }
+  else if (id.charAt(0) === 'm') { a.from = id.slice(1) + '-01'; a.to = lastDay(id.slice(1)); }
+  else { var ds = model().docs.map(function (o) { return RP.repDate(o, a.basis); }).filter(C.isISO).sort(); a.from = ds[0] || C.today(); a.to = ds[ds.length - 1] || C.today(); }
+  accSave();
+}
+function accRep(lang) { var a = acc(); return RP.build(model().docs, D.weeks, D.draft, { from: a.from, to: a.to, basis: a.basis, lang: lang || a.lang, name: a.name, co: a.co, note: a.note, today: C.today() }); }
+function pgAcc() {
+  var h = '<div class="ttl"><h1>' + t('nav.acc') + '</h1></div>', m = model();
+  if (!m.docs.length) return '<div class="pg">' + head(t('nav.acc'), 'home') + emptyBox(t('h.empty'), t('h.emptyT'), 'home') + '</div>';
+  var a = acc(), r = accRep(), T = r.T, has = r.all.length > 0;
+  /* dates */
+  var per = '<section class="card pad stack">' + sec(t('a.per')) +
+    '<div class="chips sc wr">' + accPresets().map(function (p) { return '<button class="chip' + (a.pre === p.id ? ' on' : '') + '" data-act="accPre" data-v="' + p.id + '">' + esc(p.n) + '</button>'; }).join('') + '</div>' +
+    '<div class="grid2"><label class="fld"><span>' + t('a.from') + '</span><input class="in" type="date" id="ac-from" data-chg="accDate" data-k="from" value="' + a.from + '"></label><label class="fld"><span>' + t('a.to') + '</span><input class="in" type="date" id="ac-to" data-chg="accDate" data-k="to" value="' + a.to + '"></label></div>' +
+    '<div class="fld"><span>' + t('a.basis') + '</span><div class="seg" style="grid-template-columns:1fr 1fr">' + ['pay', 'doc'].map(function (k) { return '<button class="' + (a.basis === k ? 'on' : '') + '" data-act="accBasis" data-v="' + k + '">' + t('a.' + k) + '</button>'; }).join('') + '</div></div>' +
+    '<div class="hint">' + t(a.basis === 'pay' ? 'a.payH' : 'a.docH') + '</div></section>';
+  if (!has) return '<div class="pg">' + h + '<div class="dgrid g-2"><div class="dcol">' + per + '<div class="empty">' + t('a.empty') + '</div></div><div class="dcol">' + lnkHtml(false) + '</div></div></div>';
+  /* what it adds up to */
+  var files = r.all.filter(function (o) { return o.file; }).length;
+  var sum = kpi([{ l: t('a.inc'), v: money(r.income), s: T.stN ? pl(T.stN, 'st') : '' }, { l: t('a.exp'), v: money(r.exp), s: t('a.own', { a: money(r.own) }).replace('+ ', '') }, { l: t('a.prof'), v: money(r.profit), s: T.stN ? t('a.bank', { a: money(r.received) }) : '', c: r.profit < 0 ? 'red' : 'grn', hl: 1 }], 'k3 k3m') +
+    '<div class="sub" style="margin-top:-4px">' + t('a.files', { a: files, b: r.all.length }) + '</div>';
+  /* what is missing */
+  var iss = r.issues.map(function (x) {
+    var n, s, list = '', act = x.k === 'due' ? 'doc' : 'edit';
+    if (x.k === 'weeks') { n = pl(x.weeks.length, 'week'); s = t('a.weeksS', { d: x.weeks.map(function (q) { return dR(q.a, q.b); }).join(', ') }); }
+    else { n = x.k === 'stNo' ? String(x.list.length) : pl(x.list.length, x.k === 'due' ? 'inv' : 'rec'); s = t(x.k === 'due' && !r.unpaid.length ? 'a.dueS2' : 'a.' + x.k + 'S', { a: usd(x.sum) }); list = x.list.map(function (o) { return docRow(o).replace('data-act="doc"', 'data-act="' + act + '"'); }).join(''); }
+    var on = list && S.accOpen[x.k];
+    return '<div class="iss' + (on ? ' on' : '') + '"><button data-act="accIss" data-k="' + x.k + '"' + (list ? ' aria-expanded="' + (on ? 'true' : 'false') + '"' : ' style="cursor:default"') + '>' + I.warn + '<span class="g"><b>' + t('a.' + x.k, { n: n }) + '</b><span>' + esc(s) + '</span></span>' + (list ? CHEV : '') + '</button>' + (on ? '<div class="in-list">' + list + '</div>' : '') + '</div>';
+  }).join('');
+  var chk = '<section>' + sec(t('a.check')) + (iss ? '<div class="card" style="overflow:hidden">' + iss + '</div>' : '<div class="alert ok">' + I.check + '<div class="g">' + t('a.ok') + '</div></div>') + '</section>';
+  /* files */
+  function out(k, x, main) { return '<button class="out' + (main ? ' main' : '') + '" data-act="accMake" data-k="' + k + '"><span class="x">' + x + '</span><span class="g"><b>' + t('a.' + k) + '</b><span>' + t('a.' + k + 'S') + '</span></span>' + I.down + '</button>'; }
+  var send = '<section class="card pad stack">' + sec(t('a.send')) + '<div class="stack">' + out('pdf', 'PDF', true) + out('xlsx', 'XLS') + out('zip', 'ZIP') + '</div>' +
+    '<label class="sw"><input type="checkbox" data-chg="accStm"' + (a.stm ? ' checked' : '') + '>' + t('a.stm') + '</label>' +
+    '<div class="fld"><span>' + t('a.lang') + '</span><div class="seg" style="grid-template-columns:1fr 1fr">' + [['en', 'English'], ['ru', 'Русский']].map(function (k) { return '<button class="' + (a.lang === k[0] ? 'on' : '') + '" data-act="accLang" data-v="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div></div>' +
+    '<div class="grid2"><label class="fld"><span>' + t('a.co') + '</span><input class="in" data-inp="acc" data-k="co" autocomplete="off" maxlength="80" value="' + esc(a.co) + '"></label><label class="fld"><span>' + t('a.name') + '</span><input class="in" data-inp="acc" data-k="name" autocomplete="off" maxlength="80" value="' + esc(a.name) + '"></label></div>' +
+    '<label class="fld"><span>' + t('a.note') + '</span><textarea class="in" rows="2" maxlength="600" data-inp="acc" data-k="note" placeholder="' + esc(t('a.noteP')) + '">' + esc(a.note) + '</textarea></label></section>';
+  return '<div class="pg">' + h + '<div class="dgrid g-2"><div class="dcol">' + per + sum + chk + '</div><div class="dcol">' + send + lnkHtml(true) + '</div></div></div>';
+}
+/* ---- making a file ---- */
+var OUT = null;
+async function getDocFile(o) { var q = await sb.storage.from(CFG.bucket).download(o.file); if (q.error || !q.data) throw q.error || new Error('file'); return q.data; }
+function outHtml() {
+  var o = OUT, nm = t('a.' + o.k);
+  if (!o.done) return sheetHd(t('a.busy', { n: nm })) + '<div class="prog"><i style="width:' + (o.all ? Math.round(o.n / o.all * 92) + 4 : 4) + '%"></i></div><div class="hint">' + (o.err ? '' : o.all ? t('a.step', { a: o.n, b: o.all }) : t('a.prep')) + '</div>' + (o.err ? '<div class="alert r">' + I.warn + '<div class="g">' + esc(o.err) + '</div></div>' : '') + '<button class="btn g" data-act="accStop">' + t('c.cancel') + '</button>';
+  var mb = o.file.size / 1048576;
+  return sheetHd(t('a.ready'), esc(o.file.name)) + '<div class="sub">' + esc([t('a.size', { s: mb < 0.1 ? '0.1' : mb.toFixed(1) }), o.pages ? t('a.pages', { n: o.pages }) : '', o.docs != null ? t('a.docsIn', { n: o.docs }) : ''].filter(Boolean).join(' · ')) + '</div>' +
+    (o.bad && o.bad.length ? '<div class="alert r">' + I.warn + '<div class="g">' + esc(t('a.bad', { n: o.bad.map(function (x) { return x.code; }).join(', ') })) + '</div></div>' : '') + (mb > 20 ? '<div class="alert">' + I.info + '<div class="g">' + t('a.big') + '</div></div>' : '') +
+    (o.can ? '<button class="btn" data-act="accShare">' + I.share + t('a.share') + '</button>' : '') + '<div class="btns"><button class="btn' + (o.can ? ' g' : '') + '" data-act="accDown">' + I.down + t('a.down') + '</button>' + (o.k === 'pdf' ? '<button class="btn g" data-act="accOpen">' + I.file + t('a.open') + '</button>' : '') + '</div>';
+}
+function outShow(me) { if (OUT === me && SHEET && SHEET.kind === 'out') openSheet(outHtml(), 'out'); }
+async function accMake(k) {
+  var a = acc(), rep = accRep(), me = OUT = { k: k, n: 0, all: 0, stop: false, done: false };
+  openSheet(outHtml(), 'out');
+  var o = { getFile: getDocFile, statements: a.stm, stop: function () { return me.stop || OUT !== me || !SHEET; }, onStep: function (n, all) { me.n = n; me.all = all; outShow(me); } };
+  try {
+    var r = k === 'pdf' ? await RP.pdf(rep, o) : k === 'zip' ? await RP.zip(rep, o) : await RP.xlsx(rep);
+    if (OUT !== me || me.stop) return;
+    me.file = new File([r.data], RP.fileName(rep, k), { type: RP.MIME[k] }); me.pages = r.pages; me.docs = k === 'xlsx' ? null : r.docs; me.bad = r.bad; me.done = true;
+    try { me.can = !!(navigator.canShare && navigator.canShare({ files: [me.file] })); } catch (e) { me.can = false; }
+  } catch (e) { if (OUT !== me || me.stop) return; me.err = t('c.err', { m: errMsg(e) }); }
+  outShow(me);
+}
+async function accShareFile() { if (!OUT || !OUT.file) return; try { await navigator.share({ files: [OUT.file] }); } catch (e) { if (!e || e.name !== 'AbortError') accDown(); } }
+function saveFile(f) { var a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 60000); }
+function accDown() { if (OUT && OUT.file) saveFile(OUT.file); }
+function accOpenFile() { if (!OUT || !OUT.file) return; var u = URL.createObjectURL(OUT.file), w = null; try { w = window.open(u, '_blank'); } catch (e) { w = null; } if (!w) saveFile(OUT.file); setTimeout(function () { URL.revokeObjectURL(u); }, 600000); }
+/* ---- links ---- */
+var LNK = null;
+function lnkUrl(id) { return siteUrl().replace(/index\.html$/, '') + 'r/#' + id; }
+async function loadLinks() {
+  if (!sb || !S.user) return; var uid = S.user.id;
+  try {
+    var q = await sb.from('ag_shares').select('id,title,date_from,date_to,expires_at,created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(30); if (q.error) throw q.error;
+    var v = q.data.length ? await sb.from('ag_share_views').select('share_id,viewed_at').in('share_id', q.data.map(function (x) { return x.id; })).order('viewed_at', { ascending: false }).limit(1000) : { data: [] };
+    if (!S.user || S.user.id !== uid) return;
+    var by = {}; (v.data || []).forEach(function (x) { var y = by[x.share_id] || (by[x.share_id] = { n: 0, last: x.viewed_at }); y.n++; });
+    S.links = q.data.map(function (x) { x.seen = by[x.id] || null; return x; });
+    if (S.page === 'acc' && !SHEET) render();
+  } catch (e) { /* offline: the block shows only the button */ }
+}
+function lnkTitle(x) { return x.title || t('a.link'); }
+function isoOf(ts) { return C.iso(new Date(ts)); }
+function lnkHtml(can) {
+  var ls = S.links || [], w = RP.words(LANG);
+  return '<section class="card stack" style="gap:0;overflow:hidden"><div class="pad stack">' + sec(t('a.link')) + '<div class="hint" style="margin-top:-6px">' + t('a.linkS') + '</div>' + (can ? '<button class="btn o" data-act="lnkNew">' + I.link + t('a.new') + '</button>' : '') + '</div>' + ls.map(function (x) {
+    var over = x.expires_at && new Date(x.expires_at) < new Date();
+    return '<div class="shr"><b>' + esc(lnkTitle(x)) + '</b><div class="s">' + esc([w.range(x.date_from, x.date_to), over ? t('a.over') : x.expires_at ? t('a.until', { d: dY(isoOf(x.expires_at)) }) : t('a.noend')].join(' · ')) + '<br>' + esc(x.seen ? t('a.seen', { n: pl(x.seen.n, 'time'), d: dS(isoOf(x.seen.last)) }) : t('a.unseen')) + '</div><div class="btns">' +
+      (over ? '' : '<button class="btn g" data-act="lnkCopy" data-id="' + esc(x.id) + '">' + t('a.copy') + '</button>' + (navigator.share ? '<button class="btn g" data-act="lnkSend" data-id="' + esc(x.id) + '">' + t('a.share') + '</button>' : '')) + '<button class="btn d" data-act="lnkOff" data-id="' + esc(x.id) + '">' + t('a.off') + '</button></div></div>';
+  }).join('') + '</section>';
+}
+function lnkForm(keep) {
+  if (!keep) LNK = { title: '', days: 90, id: null };
+  var a = acc(), w = RP.words(LANG);
+  openSheet(sheetHd(t('a.link'), esc(w.range(a.from, a.to))) + fld(t('a.who'), 'ln-who', LNK.title, 'autocomplete="off" maxlength="60" placeholder="' + esc(t('a.whoP')) + '"') +
+    '<div class="fld"><span>' + t('a.till') + '</span><div class="seg" style="grid-template-columns:repeat(4,1fr)">' + [[30, 'a.d30'], [90, 'a.d90'], [365, 'a.d365'], [0, 'a.dN']].map(function (x) { return '<button type="button" class="' + (LNK.days === x[0] ? 'on' : '') + '" data-act="lnkDays" data-v="' + x[0] + '">' + t(x[1]) + '</button>'; }).join('') + '</div></div>' +
+    '<div class="alert">' + I.info + '<div class="g">' + t('a.warn') + '</div></div><div id="ln-msg" class="msg err" role="status"></div><button class="btn" data-act="lnkSave">' + t('a.new') + '</button>', 'link');
+}
+async function lnkSave(el) {
+  var a = acc(), rb = new Uint8Array(24), id; crypto.getRandomValues(rb);
+  id = btoa(String.fromCharCode.apply(null, rb)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  LNK.title = $('#ln-who').value.trim(); el.disabled = true;
+  var row = { id: id, title: LNK.title, date_from: a.from, date_to: a.to, basis: a.basis, expires_at: LNK.days ? new Date(Date.now() + LNK.days * 864e5).toISOString() : null, opts: { co: a.co, name: a.name, lang: a.lang, note: a.note, stm: a.stm } }, q;
+  try { q = await sb.from('ag_shares').insert(row); } catch (e) { q = { error: e }; }
+  if (q.error) { el.disabled = false; $('#ln-msg').textContent = t('c.err', { m: errMsg(q.error) }); return; }
+  try { var own = JSON.parse(Store.get('ag_own') || '[]') || []; own.unshift(id); Store.set('ag_own', JSON.stringify(own.slice(0, 60))); } catch (e2) { /* only used to leave his own visits out of the count */ }
+  row.created_at = new Date().toISOString(); row.seen = null; S.links = [row].concat(S.links || []); render();
+  openSheet(sheetHd(t('a.made'), esc(RP.words(LANG).range(a.from, a.to))) + '<div class="linkbox">' + esc(lnkUrl(id)) + '</div><div class="btns"><button class="btn" data-act="lnkCopy" data-id="' + id + '">' + I.copy + t('a.copy') + '</button>' + (navigator.share ? '<button class="btn" data-act="lnkSend" data-id="' + id + '">' + I.share + t('a.share') + '</button>' : '') + '</div><a class="btn g" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(lnkUrl(id)) + '">' + t('a.open') + '</a>', 'link');
+}
+async function lnkCopy(id) {
+  var u = lnkUrl(id);
+  try { await navigator.clipboard.writeText(u); } catch (e) { var i = document.createElement('textarea'); i.value = u; document.body.appendChild(i); i.select(); try { document.execCommand('copy'); } catch (e2) { /* the address is on screen */ } i.remove(); }
+  toast(t('a.copied'));
+}
+async function lnkSend(id) {
+  var x = find(S.links || [], id); if (!x) return;
+  var w = RP.words(acc().lang), s = L['a.msg'][acc().lang === 'en' ? 1 : 0].replace('{p}', w.range(x.date_from, x.date_to));
+  try { await navigator.share({ text: s, url: lnkUrl(id) }); } catch (e) { if (!e || e.name !== 'AbortError') lnkCopy(id); }
+}
+async function lnkOff(id) {
+  var q; try { q = await sb.from('ag_shares').delete().eq('id', id); } catch (e) { q = { error: e }; }
+  if (q.error) { toast(t('c.err', { m: errMsg(q.error) }), 4000); render(); return; }
+  S.links = (S.links || []).filter(function (x) { return x.id !== id; }); render(); toast(t('a.offOk'));
+}
+
 /* ---------------- more ---------------- */
 function pgMore() {
   var m = model();
-  var h = '<div class="ttl"><h1>' + t('nav.more') + '</h1></div>';
+  var h = '<div class="ttl"><h1>' + t('nav.more') + '</h1></div>' + goAcc();
   h += '<section class="card"><div class="menu-list">' +
     '<div class="mi">' + I.info + '<span>' + t('o.acc') + '</span><span class="r">' + esc(S.user.email || '') + '</span></div>' +
     '<div class="mi">' + I.file + '<span>' + t('o.docs') + '</span><span class="r">' + m.docs.length + '</span></div>' +
@@ -1688,8 +1722,10 @@ function pgMore() {
 /* ---------------- chrome ---------------- */
 var NAV = [['home', 'home', 'nav.home'], ['st', 'st', 'nav.st'], ['svc', 'svc', 'nav.svc'], ['exp', 'exp', 'nav.exp'], ['more', 'more', 'nav.more']];
 function renderChrome() {
-  var btns = NAV.map(function (n) { return '<button data-act="go" data-p="' + n[0] + '"' + (S.page === n[0] ? ' class="on" aria-current="page"' : '') + '>' + I[n[1]] + '<span>' + t(n[2]) + '</span></button>'; }).join('');
-  $('#nav-in').innerHTML = btns;
+  function list(items, on) { return items.map(function (n) { return '<button data-act="go" data-p="' + n[0] + '"' + (on === n[0] ? ' class="on" aria-current="page"' : '') + '>' + I[n[1]] + '<span>' + t(n[2]) + '</span></button>'; }).join(''); }
+  /* the phone bar has room for five: there the accountant's page is reached from Summary and More */
+  $('#nav-in').innerHTML = list(NAV, S.page === 'acc' ? 'more' : S.page);
+  var btns = list(NAV.slice(0, 4).concat([['acc', 'acc', 'nav.acc']], NAV.slice(4)), S.page);
   $('#side').innerHTML = '<div class="side-brand">' + emblem('s') + '<div class="bn">' + WORD + '</div></div>' +
     '<button class="btn" data-act="pick" style="height:44px;font-size:17px">' + I.up + t('c.upload') + '</button>' +
     '<nav class="side-nav" aria-label="Accounting Gladiator">' + btns + '</nav>' +
@@ -1698,7 +1734,7 @@ function renderChrome() {
     '<button data-act="signOut">' + I.out + t('o.out') + '</button><div class="side-user">' + esc(S.user ? S.user.email || '' : '') + '</div></div>';
   setSync();
 }
-var PAGES = { home: pgHome, st: pgSt, svc: pgSvc, exp: pgExp, more: pgMore };
+var PAGES = { home: pgHome, st: pgSt, svc: pgSvc, exp: pgExp, acc: pgAcc, more: pgMore };
 function render() {
   if (!S.user) return;
   model();
@@ -1714,6 +1750,7 @@ function render() {
 function go(p, noHist) {
   if (!PAGES[p]) p = 'home';
   var same = S.page === p; S.page = p;
+  if (p === 'acc') loadLinks();
   if (!same && !noHist) { try { history.pushState({ p: p }, ''); } catch (e) { /* ignore */ } }
   render();
   if (!same) window.scrollTo(0, 0);
@@ -2184,7 +2221,7 @@ async function handleSession(session) {
   var boot = $('#boot');
   if (session && session.user) {
     if (S.user && S.user.id === session.user.id) { S.user = session.user; return; }
-    S.user = session.user; S.ready = false; S.loaded = false; S.page = 'home'; S.per = null; M = null; D = { docs: [], weeks: [], draft: null };
+    S.user = session.user; S.ready = false; S.loaded = false; S.page = 'home'; S.per = null; S.acc = null; S.accOpen = {}; S.links = null; M = null; D = { docs: [], weeks: [], draft: null };
     $('#auth').hidden = true; $('#app').hidden = false;
     if (starting) return; starting = true;
     if (loadCache()) { S.ready = true; S.loaded = true; render(); if (boot) boot.hidden = true; } else renderChrome();
@@ -2246,6 +2283,19 @@ var ACT = {
   impToggle: function (el) { var it = IMP && IMP.items[+el.dataset.i]; if (it && !IMP.saving) { it.on = !it.on; if (it.on && it.dup && it.dup !== 'batch') it.replace = true; if (!it.on) it.replace = false; if (it.dup === 'batch') it.on = false; renderImport(); } },
   impSave: function () { impSave(); },
   csv: function () { exportCsv(); },
+  accPre: function (el) { accPreset(el.dataset.v); render(); },
+  accBasis: function (el) { acc().basis = el.dataset.v; if (S.acc.pre) accPreset(S.acc.pre); accSave(); render(); },
+  accLang: function (el) { acc().lang = el.dataset.v; accSave(); render(); },
+  accIss: function (el) { var k = el.dataset.k; S.accOpen[k] = !S.accOpen[k]; render(); },
+  accMake: function (el) { accMake(el.dataset.k); },
+  accStop: function () { if (OUT) OUT.stop = true; closeSheet(); },
+  accShare: function () { accShareFile(); }, accDown: function () { accDown(); }, accOpen: function () { accOpenFile(); },
+  lnkNew: function () { lnkForm(); }, lnkDays: function (el) { LNK.title = $('#ln-who').value; LNK.days = +el.dataset.v; lnkForm(true); }, lnkSave: function (el) { lnkSave(el); },
+  lnkCopy: function (el) { lnkCopy(el.dataset.id); }, lnkSend: function (el) { lnkSend(el.dataset.id); },
+  lnkOff: function (el) {
+    if (el.dataset.sure) { el.disabled = true; lnkOff(el.dataset.id); return; }
+    el.dataset.sure = '1'; el.textContent = t('a.offSure'); setTimeout(function () { delete el.dataset.sure; el.textContent = t('a.off'); }, 4000);
+  },
   lang: function (el) { LANG = el.dataset.v || (LANG === 'ru' ? 'en' : 'ru'); Store.set('ag_lang', LANG); applyLang(); if (S.user) render(); else renderAuth(); },
   theme: function () { THEME = THEME === 'light' ? 'dark' : 'light'; Store.set('ag_theme', THEME); applyTheme(); if (S.user) render(); },
   pass: function () { openPass(); },
@@ -2265,9 +2315,11 @@ var CHG = {
   edFile: function (el) { edSync(); ED.file = el.files && el.files[0] ? el.files[0] : null; renderEdit(); },
   edCat: function (el) { var was = ED.catNew; edSync(); if (ED.catNew !== was) renderEdit(); },
   impKind: function (el) { var it = IMP && IMP.items[+el.dataset.i]; if (it && it.f) { it.f.kind = el.value; renderImport(); } },
+  accDate: function (el) { var a = acc(); a[el.dataset.k] = el.value; if (a.from && a.to && a.from > a.to) { if (el.dataset.k === 'from') a.to = a.from; else a.from = a.to; } a.pre = ''; accSave(); render(); },
+  accStm: function (el) { acc().stm = el.checked; accSave(); render(); },
   impReplace: function (el) { var it = IMP && IMP.items[+el.dataset.i]; if (it) { it.replace = el.checked; it.on = el.checked; renderImport(); } }
 };
-var INP = { imp: function (el) { var it = IMP && IMP.items[+el.dataset.i]; if (it && it.f) it.f[el.dataset.f] = el.value; } };
+var INP = { acc: function (el) { acc()[el.dataset.k] = el.value; accSave(); }, imp: function (el) { var it = IMP && IMP.items[+el.dataset.i]; if (it && it.f) it.f[el.dataset.f] = el.value; } };
 document.addEventListener('touchstart', function () {}, { passive: true });
 document.addEventListener('click', function (e) {
   if (e.target === $('#sheet-bg')) { if (!(IMP && IMP.saving) && !(ED && ED.busy)) closeSheet(); return; }

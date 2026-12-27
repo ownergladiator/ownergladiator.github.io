@@ -1,0 +1,5 @@
+pdf-lib.min.js — pdf-lib 1.17.1, MIT, (c) 2019 Andrew Dillon, https://github.com/Hopding/pdf-lib
+fontkit.umd.min.js — @pdf-lib/fontkit, MIT, (c) Devon Govett, https://github.com/Hopding/fontkit
+fflate.min.js — fflate, MIT, (c) Arjun Barrett, https://github.com/101arrowz/fflate
+fonts/*.ttf — Sofia Sans and Sofia Sans Condensed (cut to Latin and Russian letters), SIL Open Font License 1.1, see fonts/OFL.txt
+pdf.min.js, pdf.worker.min.js — see LICENSE.pdfjs.txt

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#eef0f3">
+<title>Income &amp; expenses</title>
+<!-- Accounting Gladiator: the accountant's page. Read only, no account: the part after # is the key (table ag_shares), the data comes from the edge function ag-share.
+     The numbers, the PDF, the Excel workbook and the ZIP are made here by the same ../calc.js and ../report.js as in the app. -->
+<link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
+<style>
+@font-face{font-family:"AG Sans";src:url(../vendor/fonts/sans-400.ttf);font-weight:400;font-display:swap}@font-face{font-family:"AG Sans";src:url(../vendor/fonts/sans-700.ttf);font-weight:600 700;font-display:swap}
+@font-face{font-family:"AG Cond";src:url(../vendor/fonts/cond-700.ttf);font-weight:700;font-display:swap}@font-face{font-family:"AG Cond";src:url(../vendor/fonts/cond-800.ttf);font-weight:800;font-display:swap}
+:root{--bg:#eef0f3;--card:#fff;--soft:#f4f6f8;--line:#dfe3e9;--ink:#14181e;--mut:#5d6773;--dim:#8b95a1;--acc:#ffc400;--amb:#e0962e;--red:#c4323a;--grn:#0f7f54;--lnk:#0b6aa8;
+--fd:"AG Cond","Arial Narrow",system-ui,sans-serif;--fb:"AG Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{font-family:var(--fb);background:var(--bg);color:var(--ink);font-size:15px;line-height:1.4;font-variant-numeric:tabular-nums}
+a{color:var(--lnk)}button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--lnk);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:18px 16px 48px;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;min-width:0;overflow:hidden}
+.pad{padding:18px 20px}
+header{display:flex;align-items:center;gap:14px}
+header img{width:46px;height:46px;border-radius:12px;flex:none}
+header .g{flex:1;min-width:0}
+h1{font-family:var(--fd);font-weight:800;font-size:27px;line-height:1.1;overflow-wrap:anywhere}
+h2{font-family:var(--fd);font-weight:700;font-size:20px;line-height:1.15}
+.mut{color:var(--mut)}.small{font-size:13px}
+.lng{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none;background:var(--card)}
+.lng button{border:0;background:none;padding:7px 11px;font-size:13px;font-weight:700;color:var(--mut)}.lng button.on{background:var(--ink);color:#fff}
+.hero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 22px}
+.hero .l{font-size:13px;font-weight:600;color:var(--mut)}.hero .v{font-family:var(--fd);font-weight:800;font-size:clamp(23px,5.6vw,40px);line-height:1.1;white-space:nowrap}
+.hero .s{font-size:13px;color:var(--mut)}
+.grn{color:var(--grn)}.red{color:var(--red)}
+.stk{display:flex;gap:2px;height:14px;border-radius:5px;overflow:hidden;margin:16px 0 10px}
+.stk i{display:block;min-width:2px}
+.lgd{display:flex;flex-wrap:wrap;gap:6px 26px;font-size:13.5px;color:var(--mut)}.lgd span{display:inline-flex;align-items:center;gap:7px}.lgd i{width:10px;height:10px;border-radius:3px}.lgd b{color:var(--ink)}
+.bank{margin-top:14px;padding:10px 14px;background:var(--soft);border-radius:10px;font-weight:600}
+.msgn{border-left:4px solid var(--acc);background:#fff7e3;border-radius:10px;padding:12px 16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dl button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700;padding:8px 10px}
+.dl button.main{background:var(--acc);border-color:var(--acc)}.dl button:hover{filter:brightness(.97)}.dl button:disabled{opacity:.6;cursor:default}
+.dl svg{width:18px;height:18px;flex:none}
+.st{min-height:20px;font-size:13.5px;color:var(--mut);margin-top:-4px}.st:empty{display:none}
+.hd{padding:16px 20px 10px;display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}.hd .r{margin-left:auto;font-family:var(--fd);font-weight:700;font-size:18px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:12.5px;font-weight:700;color:var(--mut);text-align:right;background:var(--soft);padding:8px 12px;white-space:nowrap}
+td{padding:9px 12px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:20px;white-space:normal}th:last-child,td:last-child{padding-right:20px}
+tr.sum td{background:var(--soft);font-weight:700}td b{font-weight:700}
+.bar{display:block;height:6px;border-radius:3px;background:var(--acc);min-width:2px}
+.grp{display:flex;justify-content:space-between;gap:12px;padding:12px 20px 7px;font-weight:700;border-top:1px solid var(--line);background:var(--soft)}
+.row{display:grid;grid-template-columns:46px 104px minmax(0,1fr) auto 116px;gap:2px 12px;align-items:baseline;padding:10px 20px;border-top:1px solid var(--line)}
+.row .c{font-weight:700}.row .n{overflow-wrap:anywhere}.row .n small{display:block;font-size:12.5px;color:var(--mut)}.row .a{font-weight:700;text-align:right;white-space:nowrap}.row .f{text-align:right;font-size:14px;white-space:nowrap}
+.row .f a{font-weight:700}.row .f span{color:var(--red)}.row .f span.d{color:var(--dim)}
+details{border-top:1px solid var(--line)}details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-marker{display:none}
+details .row{border-top:0}details>summary:hover{background:var(--soft)}
+details>summary .c::before{content:"";display:inline-block;width:6px;height:6px;border-right:2px solid var(--dim);border-bottom:2px solid var(--dim);transform:rotate(-45deg);margin-right:7px;vertical-align:2px;transition:transform .15s}
+details[open]>summary .c::before{transform:rotate(45deg)}
+.in{padding:4px 20px 16px 66px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 36px;font-size:14px}
+.in h3{font-size:12.5px;color:var(--mut);font-weight:700;margin:4px 0}.ln{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-top:1px solid var(--line)}.ln span:first-child{min-width:0;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px}.facts div span{display:block;font-size:12.5px;color:var(--mut)}.facts div b{font-family:var(--fd);font-size:22px;line-height:1.15}
+.xm{display:none;font-size:12.5px;color:var(--mut)}
+ul{padding-left:18px}li{margin:4px 0}
+.big{text-align:center;padding:56px 20px}.big b{display:block;font-family:var(--fd);font-size:24px;margin-bottom:6px}
+footer{font-size:12.5px;color:var(--mut);text-align:center;line-height:1.6}
+@media (max-width:719px){
+.pad{padding:15px 15px}.hd{padding:14px 15px 9px}.grp{padding:11px 15px 7px}
+.hero{grid-template-columns:1fr 1fr}.hero>div:first-child{grid-column:1/-1}.hero>div:first-child .v{font-size:36px}.hero .v{font-size:26px}
+.dl{grid-template-columns:1fr 1fr}.dl .main{grid-column:1/-1}
+.row{grid-template-columns:44px minmax(0,1fr) auto;padding:10px 15px}.row .d{grid-column:2;grid-row:2;font-size:12.5px;color:var(--mut)}.row .n{grid-column:2;grid-row:1}.row .c{grid-row:1}.row .a{grid-column:3;grid-row:1}.row .f{grid-column:3;grid-row:2;font-size:13.5px}
+.in{grid-template-columns:1fr;padding:2px 15px 14px 15px}
+.xw{display:none}.xm{display:block}.ct th:nth-child(4),.ct td:nth-child(4){padding-right:15px}th:first-child,td:first-child{padding-left:15px}th:last-child,td:last-child{padding-right:15px}th,td{padding-left:7px;padding-right:7px}
+header img{width:40px;height:40px}h1{font-size:23px}
+}
+@media print{.dl,.st,.lng{display:none}body{background:#fff}.card{break-inside:auto}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="card big mut" id="ld">Loading…</div></div>
+<script src="../calc.js?v=1"></script><script src="../report.js?v=1"></script>
+<script>
+(function () {
+'use strict';
+var C = window.AGCalc, R = window.AGReport, FN = 'https://cbbqnocjrcalatlcjvzz.supabase.co/functions/v1/ag-share', KEY = 'sb_publishable_Koz8o_b4AjrHqcH1qCxYEA_cJNKn6l3';
+var $ = function (s) { return document.querySelector(s); };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+var X = {
+  load: ['Загружаю…', 'Loading…'], gone: ['Ссылка не работает', 'This link does not work'], goneS: ['Её отключили, у неё закончился срок, или в адресе ошибка. Попросите прислать новую.', 'It was turned off, it expired, or the address is incomplete. Please ask for a new one.'],
+  err: ['Не удалось загрузить', 'Could not load'], errS: ['Проверьте интернет и обновите страницу.', 'Check your connection and reload the page.'],
+  pdf: ['PDF с чеками', 'PDF with receipts'], xlsx: ['Excel', 'Excel'], zip: ['Все файлы (ZIP)', 'All files (ZIP)'], step: ['Собираю файл: {a} из {b}', 'Building the file: {a} of {b}'], prep: ['Собираю файл…', 'Building the file…'], done: ['Файл сохранён: {n}', 'Saved: {n}'], bad: ['Не удалось вложить: {n}', 'Could not be added: {n}'], fail: ['Не получилось. Обновите страницу и попробуйте ещё раз.', 'That did not work. Reload the page and try again.'],
+  rec: ['Чек', 'Receipt'], stm: ['Стейтмент', 'Statement'], incH: ['Нажмите на строку, чтобы увидеть удержания и грузы', 'Click a line to see what was withheld and the loads'],
+  until: ['Ссылка работает до {d}.', 'The link works until {d}.'], live: ['Данные обновляются сами, когда владелец добавляет документы.', 'The numbers update by themselves when the owner adds documents.'], seen: ['Владелец видит, когда ссылку открывали.', 'The owner can see when the link was opened.'], by: ['Сделано в Accounting Gladiator', 'Made with Accounting Gladiator']
+};
+var DATA = null, LANG = 'en', REP = null, at = 0, busy = false;
+function x(k, v) { var s = X[k][LANG === 'en' ? 1 : 0]; if (v) s = s.replace(/\{(\w+)\}/g, function (m, n) { return v[n] != null ? v[n] : m; }); return s; }
+function big(a, b) { $('#app').innerHTML = '<div class="card big"><b>' + esc(a) + '</b><div class="mut">' + esc(b) + '</div></div>'; }
+var id = (location.hash || '').replace(/^#/, ''), saved = null; try { saved = localStorage.getItem('ag_r_lang'); } catch (e) { saved = null; }
+LANG = saved || ((navigator.language || '').slice(0, 2).toLowerCase() === 'ru' ? 'ru' : 'en'); $('#ld').textContent = x('load');
+/* a random id of this browser (no names, no IP), so that reloads are not counted twice; the owner's own visits are not counted */
+function visitor() {
+  try {
+    if ((JSON.parse(localStorage.getItem('ag_own') || '[]') || []).indexOf(id) >= 0) return null;
+    var v = localStorage.getItem('og_vis'); if (/^[A-Za-z0-9_-]{8,40}$/.test(v || '')) return v;
+    var b = new Uint8Array(12); crypto.getRandomValues(b); v = btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, '-').replace(/\//g, '_'); localStorage.setItem('og_vis', v); return v;
+  } catch (e) { return null; }
+}
+function device() { var u = navigator.userAgent || ''; return /iPad|Tablet/i.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'tablet' : /Mobi|Android|iPhone/i.test(u) ? 'phone' : 'desktop'; }
+async function load(first) {
+  if (!/^[A-Za-z0-9_-]{22,40}$/.test(id)) { big(x('gone'), x('goneS')); return false; }
+  var r;
+  try { r = await fetch(FN, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, visitor: visitor(), device: device() }) }); } catch (e) { r = null; }
+  if (r && r.status === 404) { DATA = null; big(x('gone'), x('goneS')); return false; }
+  if (!r || !r.ok) { if (first) big(x('err'), x('errS')); return false; }
+  DATA = await r.json(); at = Date.now(); if (first && !saved && DATA.opts.lang) LANG = DATA.opts.lang; render(); return true;
+}
+function build() { var o = DATA.opts || {}; return R.build(DATA.docs.map(C.norm), DATA.weeks, DATA.draft, { from: DATA.from, to: DATA.to, basis: DATA.basis, lang: LANG, co: o.co, name: o.name, note: o.note, today: C.today() }); }
+function fileCell(o, st) { var u = DATA.files[o.id]; return u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + x(st ? 'stm' : 'rec') + '</a>' : st ? '<span class="d">' + REP.w.t('noFileS') + '</span>' : '<span>' + REP.w.t('noFile') + '</span>'; }
+function expRow(o) {
+  var w = REP.w, wh = R.what(o, w), s = [w.veh(o.veh), o.ref, o.note].filter(Boolean).join(' · ');
+  return '<div class="row"><span class="c">' + o.code + '</span><span class="d">' + w.d(o.rd) + '</span><span class="n">' + esc(R.vendor(o, w) + (wh ? ' — ' + wh : '')) + (s ? '<small>' + esc(s) + '</small>' : '') + '</span><span class="a">' + R.usd(o.amount) + '</span><span class="f">' + fileCell(o, o.kind === 'income') + '</span></div>';
+}
+function stRow(o) {
+  var w = REP.w, d = o.d, per = C.isISO(o.pStart) && C.isISO(o.pEnd) ? w.range(o.pStart, o.pEnd) : '… – ' + w.d(o.pEnd || o.date);
+  var ded = (!d.edited && Array.isArray(d.ded) ? d.ded : []), sum = 0; ded.forEach(function (q) { sum += C.num(q.total); });
+  if (!ded.length || Math.abs(sum - o.ded) > 0.011) ded = Object.keys(o.dedBy).map(function (k) { return { key: k, total: o.dedBy[k] }; });
+  var l = ded.map(function (q) { var k = q.key === 'tax' ? 'reg' : q.key || 'other', t = String(q.desc || q.type || '').replace(/^from_gross:\s*/i, ''); return '<div class="ln"><span>' + esc(w.cat(k)) + (t ? ' <span class="mut">· ' + esc(t) + '</span>' : '') + '</span><span>' + R.usd(q.total) + '</span></div>'; }).join('');
+  var g = (Array.isArray(d.loads) ? d.loads : []).map(function (q) { function p(s) { return String(s || '').replace(/,(?=\S)/g, ', '); } return '<div class="ln"><span>' + esc(p(q.pu) + ' → ' + p(q.del)) + '</span><span>' + R.usd(q.gross) + '</span></div>'; }).join('');
+  return '<details><summary><div class="row"><span class="c">' + o.code + '</span><span class="d">' + w.d(o.rd) + '</span><span class="n">' + esc(o.title) + '<small>' + esc([o.ref, per].filter(Boolean).join(' · ')) + '</small></span><span class="a">' + R.usd(o.gross) + '</span><span class="f">' + fileCell(o, true) + '</span></div></summary><div class="in"><div><h3>' + w.t('ded') + ' · ' + R.usd(o.ded) + '</h3>' + l + '<div class="ln"><b>' + w.t('recv') + '</b><b>' + R.usd(o.net) + '</b></div></div>' + (g ? '<div><h3>' + w.t('fLoads') + (o.miles ? ' · ' + R.int(o.miles) + ' mi' : '') + '</h3>' + g + '</div>' : '') + '</div></details>';
+}
+function render() {
+  REP = build(); var r = REP, w = r.w, t = w.t, T = r.T, base = r.income, neg = r.profit < 0; document.documentElement.lang = LANG;
+  document.title = [r.co || r.name, t('title'), w.range(r.from, r.to)].filter(Boolean).join(' · ');
+  var DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>';
+  var h = '<header><img src="../icon-192.png" alt=""><div class="g"><h1>' + esc(r.co || r.name || t('title')) + '</h1><div class="mut">' + esc([r.co ? r.name : '', t('title'), w.range(r.from, r.to)].filter(Boolean).join(' · ')) + '</div></div><div class="lng"><button data-l="en" class="' + (LANG === 'en' ? 'on' : '') + '">EN</button><button data-l="ru" class="' + (LANG === 'ru' ? 'on' : '') + '">RU</button></div></header>';
+  if (r.note) h += '<div class="msgn">' + esc(r.note) + '</div>';
+  if (!r.all.length) { $('#app').innerHTML = h + '<div class="card big mut">' + t('none') + '</div>'; return; }
+  var seg = [[t('heldS'), r.held, 'var(--amb)'], [t('ownS'), r.own, 'var(--red)'], [t('leftS'), Math.max(r.profit, 0), 'var(--grn)']].filter(function (s) { return s[1] > 0.004; }), all = seg.reduce(function (s, q) { return s + q[1]; }, 0);
+  h += '<section class="card pad"><div class="hero"><div><div class="l">' + t('gross') + '</div><div class="v">' + R.usd(r.income) + '</div><div class="s">' + (T.stN ? w.pl(T.stN, 'st') : '') + '</div></div><div><div class="l">' + t('exp') + '</div><div class="v">' + R.usd(r.exp) + '</div><div class="s">' + (base > 0 ? t('ofGross', { p: R.pct(r.exp / base * 100) }) : '') + '</div></div><div><div class="l">' + t(neg ? 'loss' : 'profit') + '</div><div class="v ' + (neg ? 'red' : 'grn') + '">' + R.usd(r.profit) + '</div><div class="s">' + (base > 0 ? t('ofGross', { p: R.pct(r.profit / base * 100) }) : '') + '</div></div></div>' +
+    (base > 0 ? '<div class="stk">' + seg.map(function (s) { return '<i style="width:' + (s[1] / all * 100).toFixed(2) + '%;background:' + s[2] + '"></i>'; }).join('') + '</div><div class="lgd">' + seg.map(function (s) { return '<span><i style="background:' + s[2] + '"></i>' + s[0] + ' <b>' + R.usd(s[1]) + '</b></span>'; }).join('') + '</div>' : '') +
+    (T.stN ? '<div class="bank">' + t('bank', { a: R.usd(r.received) }) + (T.income ? t('bankInc', { a: R.usd(T.income) }) : '') + '</div>' : '') + '</section>';
+  h += '<div class="dl"><button class="main" data-k="pdf">' + DL + x('pdf') + '</button><button data-k="xlsx">' + DL + x('xlsx') + '</button><button data-k="zip">' + DL + x('zip') + '</button></div><div class="st" id="st" role="status"></div>';
+  var mx = r.cats.length ? r.cats[0].sum || 1 : 1;
+  h += '<section class="card"><div class="hd"><h2>' + t('byCat') + '</h2></div><div class="tw"><table class="ct"><thead><tr><th>' + t('cat') + '</th><th class="xw">' + t('heldS') + '</th><th class="xw">' + t('ownS') + '</th><th>' + t('total') + '</th><th class="xw" style="width:22%"></th></tr></thead><tbody>' + r.cats.map(function (c) { return '<tr><td>' + esc(w.cat(c.key)) + (c.held && c.own ? '<small class="xm">' + t('heldS') + ' ' + R.usd(c.held) + '<br>' + t('ownS') + ' ' + R.usd(c.own) + '</small>' : '<small class="xm">' + t(c.held ? 'heldS' : 'ownS') + '</small>') + '</td><td class="xw">' + (c.held ? R.usd(c.held) : '') + '</td><td class="xw">' + (c.own ? R.usd(c.own) : '') + '</td><td><b>' + R.usd(c.sum) + '</b></td><td class="xw"><span class="bar" style="width:' + Math.max(0, c.sum / mx * 100).toFixed(1) + '%"></span></td></tr>'; }).join('') +
+    '<tr class="sum"><td>' + t('total') + '</td><td class="xw">' + R.usd(r.held) + '</td><td class="xw">' + R.usd(r.own) + '</td><td>' + R.usd(r.exp) + '</td><td class="xw"></td></tr></tbody></table></div></section>';
+  if (r.months.length > 1) h += '<section class="card"><div class="hd"><h2>' + t('byMonth') + '</h2></div><div class="tw"><table><thead><tr><th>' + t('month') + '</th><th>' + t('grossH') + '</th><th class="xw">' + t('heldH') + '</th><th class="xw">' + t('recv') + '</th><th class="xw">' + t('own') + '</th><th>' + t('profH') + '</th></tr></thead><tbody>' + r.months.map(function (m) { var q = m.t; return '<tr><td>' + w.mon(m.key) + '</td><td>' + R.usd(q.gross + q.income) + '</td><td class="xw">' + R.usd(q.ded) + '</td><td class="xw">' + R.usd(q.net + q.income) + '</td><td class="xw">' + R.usd(q.own) + '</td><td' + (q.profit < 0 ? ' class="red"' : '') + '><b>' + R.usd(q.profit) + '</b></td></tr>'; }).join('') +
+    '<tr class="sum"><td>' + t('total') + '</td><td>' + R.usd(r.income) + '</td><td class="xw">' + R.usd(r.held) + '</td><td class="xw">' + R.usd(T.net + T.income) + '</td><td class="xw">' + R.usd(r.own) + '</td><td>' + R.usd(r.profit) + '</td></tr></tbody></table></div></section>';
+  if (r.st.length) h += '<section class="card"><div class="hd"><h2>' + t('inc') + '</h2><span class="mut small">' + x('incH') + '</span><span class="r">' + R.usd(T.gross) + '</span></div>' + r.st.map(stRow).join('') + '</section>';
+  if (r.oth.length) h += '<section class="card"><div class="hd"><h2>' + t('otherInc') + '</h2><span class="r">' + R.usd(T.income) + '</span></div>' + r.oth.map(expRow).join('') + '</section>';
+  if (r.ownList.length) h += '<section class="card"><div class="hd"><h2>' + t('ownT') + '</h2><span class="r">' + R.usd(r.own) + '</span></div>' + r.cats.filter(function (c) { return c.list.length; }).sort(function (a, b) { return b.own - a.own; }).map(function (c) { return '<div class="grp"><span>' + esc(w.cat(c.key)) + '</span><span>' + R.usd(c.own) + '</span></div>' + c.list.map(expRow).join(''); }).join('') + '</section>';
+  if (r.unpaid.length) h += '<section class="card"><div class="hd"><h2>' + t('unpaidT') + '</h2><span class="r">' + R.usd(r.unpaidSum) + '</span></div>' + r.unpaid.map(expRow).join('') + '</section>';
+  var f = [[t('fSt'), T.stN], [t('fLoads'), T.loads], [t('fMiles'), T.miles], [t('fGal'), T.gal], [t('fDays'), r.days]].filter(function (q) { return q[1]; });
+  if (f.length) h += '<section class="card pad"><h2 style="margin-bottom:10px">' + t('facts') + '</h2><div class="facts">' + f.map(function (q) { return '<div><span>' + q[0] + '</span><b>' + R.int(q[1]) + '</b></div>'; }).join('') + '</div>' + (r.trips.length ? '<div class="small mut" style="margin-top:10px">' + r.trips.map(function (q) { return esc(q.name) + ': ' + w.d(q.a) + ' – ' + (q.live ? '…' : w.d(q.b)); }).join('<br>') + '</div>' : '') + '</section>';
+  h += '<section class="card pad"><h2 style="margin-bottom:6px">' + t('notes') + '</h2><ul>' + r.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></section>';
+  h += '<footer>' + (DATA.expires_at ? x('until', { d: w.d(C.iso(new Date(DATA.expires_at))) }) + ' ' : '') + x('live') + '<br>' + x('seen') + ' ' + x('by') + '.</footer>';
+  var open = Array.prototype.map.call(document.querySelectorAll('details'), function (e) { return e.open; }); $('#app').innerHTML = h;
+  Array.prototype.forEach.call(document.querySelectorAll('details'), function (e, i) { if (open[i]) e.open = true; });
+}
+async function getFile(o) { var r = await fetch(DATA.files[o.id]); if (!r.ok) throw new Error('file ' + r.status); return r.blob(); }
+async function make(k) {
+  if (busy) return; busy = true; var st = $('#st'), bs = document.querySelectorAll('.dl button'); function lock(v) { Array.prototype.forEach.call(document.querySelectorAll('.dl button'), function (b) { b.disabled = v; }); }
+  try {
+    if (Date.now() - at > 45 * 60000) await load(false);      /* the file addresses live one hour */
+    st = $('#st'); lock(true); st.textContent = x('prep');
+    var o = { getFile: getFile, statements: DATA.opts.stm !== false, onStep: function (a, b) { if (b) st.textContent = x('step', { a: a, b: b }); } }, r = k === 'pdf' ? await R.pdf(REP, o) : k === 'zip' ? await R.zip(REP, o) : await R.xlsx(REP);
+    var n = R.fileName(REP, k), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([r.data], { type: R.MIME[k] })); a.download = n; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
+    st.textContent = r.bad && r.bad.length ? x('bad', { n: r.bad.map(function (q) { return q.code; }).join(', ') }) : x('done', { n: n });
+  } catch (e) { if (st) st.textContent = x('fail'); }
+  lock(false); busy = false;
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('button') : null;
+  if (b && b.dataset.k) make(b.dataset.k);
+  if (b && b.dataset.l && !busy) { LANG = b.dataset.l; try { localStorage.setItem('ag_r_lang', LANG); } catch (e2) { /* ignore */ } render(); }
+});
+window.addEventListener('hashchange', function () { location.reload(); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden && DATA && !busy && Date.now() - at > 40 * 60000) load(false); });
+load(true);
+})();
+</script>
+</body>
+</html>
