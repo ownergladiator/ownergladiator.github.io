@@ -21,7 +21,8 @@
   so the totals can be shown per trip (рейс).
   Reading PDFs: vendor/pdf.min.js (pdf.js 6.2, the legacy build, loaded on the first upload) gives the text with positions, AGParse turns it into numbers.
   For the accountant: page "acc" builds a PDF, an Excel workbook and a ZIP (report.js, shared with r/index.html) and makes links for him: table ag_shares,
-  opened without an account through the edge function ag-share, page r/. The sums live in calc.js.
+  opened without an account through the edge function ag-share, page r/. He can ask about a document there; questions and answers: table ag_share_notes.
+  The sums live in calc.js.
   Known formats: datatruck.io "Truck Owner Settlement" and Tekmetric "Invoice for RO #". Other files are filled in by hand.
 -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -476,6 +477,17 @@ section{min-width:0}
 .shr{padding:12px 14px;border-top:1px solid var(--line2)}.shr:first-child{border-top:0}
 .shr b{font-size:14.5px}.shr .s{font-size:12.5px;color:var(--mut);line-height:1.4;margin-top:1px}.shr .btns{margin-top:9px}.shr .btn{height:40px;font-size:13.5px;padding:0 8px}
 @media (min-width:1000px){.chips.wr{flex-wrap:wrap}}
+.bdg{font-style:normal;font-size:11px;font-weight:800;line-height:17px;min-width:17px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;text-align:center}
+.nav button{position:relative}.nav .bdg{position:absolute;top:3px;left:calc(50% + 6px)}.side-nav .bdg{margin-left:auto}
+.qa{padding:12px 14px;border-top:1px solid var(--line2)}.qa:first-child{border-top:0}
+.qa .h{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--mut)}.qa .h b{color:var(--tx)}
+.qa .t{font-size:15px;line-height:1.4;margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.qa .d{display:block;max-width:100%;border:0;background:none;padding:2px 0;font-size:13px;font-weight:600;color:var(--mut);text-align:left;overflow-wrap:anywhere}button.d{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.qa .btns{margin-top:9px}.qa .btn{height:40px;font-size:13.5px;padding:0 8px;white-space:nowrap;font-family:var(--fb);font-weight:700}
+@media (min-width:700px){.qa .btns>*{flex:0 0 190px}}
+.qmore{display:flex;width:100%;border:0;border-top:1px solid var(--line2);background:none;color:var(--mut);font-size:13px;font-weight:700;padding:11px 14px;gap:8px;align-items:center}.qmore svg{width:16px;height:16px;margin-left:auto}
+.bub{border:1px solid var(--line);background:var(--card2);border-radius:13px;padding:9px 12px;font-size:15px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;margin-right:26px}.bub.me{margin:0 0 0 26px;background:rgba(61,220,151,.10);border-color:rgba(61,220,151,.35)}
+.bub small{display:block;font-size:12px;font-weight:700;color:var(--mut)}
 .linkbox{font-size:13px;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--tx2);user-select:all;-webkit-user-select:all}
 .hdr .bn{font-size:20px;overflow:hidden;text-overflow:ellipsis}
 .ib.up{background:var(--acc);border-color:var(--acc);color:var(--ink)}
@@ -978,7 +990,7 @@ var CFG = {
   bucket: 'ag-docs',
   hub: 'https://ownergladiator.github.io/', dispatch: 'https://ownergladiator.github.io/dispatch/', money: 'https://ownergladiator.github.io/money/'
 };
-var VER = '1.2';
+var VER = '1.3';
 
 /* ---------------- small helpers ---------------- */
 var Store = { mem: {},
@@ -1052,6 +1064,10 @@ var L = {
   'a.made': ['Ссылка готова', 'The link is ready'], 'a.copy': ['Копировать', 'Copy'], 'a.copied': ['Ссылка скопирована', 'Link copied'], 'a.off': ['Отключить', 'Turn off'], 'a.offSure': ['Точно?', 'Sure?'], 'a.offOk': ['Ссылка отключена', 'The link is off'],
   'a.until': ['работает до {d}', 'works until {d}'], 'a.noend': ['без срока', 'no end date'], 'a.over': ['срок вышел', 'expired'], 'a.seen': ['открывали {n}, последний раз {d}', 'opened {n}, last on {d}'], 'a.unseen': ['ещё не открывали', 'not opened yet'],
   'a.msg': ['Доходы и расходы, {p}. Цифры, чеки, PDF и Excel здесь:', 'Income and expenses, {p}. Numbers, receipts, PDF and Excel are here:'],
+  'q.t': ['Вопросы бухгалтера', 'Questions from the accountant'], 'q.alert': ['Бухгалтер спрашивает: {n}', 'The accountant is asking: {n}'], 'q.alertS': ['Ответ он увидит по своей ссылке', 'The answer shows up on the link you gave'], 'q.acc': ['Бухгалтер', 'Accountant'], 'q.me': ['Вы', 'You'], 'q.all': ['Общий вопрос', 'A general question'],
+  'q.reply': ['Ответить', 'Answer'], 'q.done': ['Закрыть без ответа', 'Close without an answer'], 'q.ph': ['Напишите ответ…', 'Type your answer…'], 'q.old': ['Отвеченные: {n}', 'Answered: {n}'], 'q.sent': ['Ответ отправлен', 'Answer sent'], 'q.closed': ['Вопрос закрыт', 'Question closed'], 'q.attach': ['Прикрепить чек', 'Attach a receipt'],
+  'q.sentS': ['Бухгалтер увидит ответ, когда откроет ссылку. Можно ему напомнить:', 'The accountant sees the answer on opening the link. You can remind him:'], 'q.dead': ['Ссылка больше не работает, ответить по ней нельзя.', 'The link no longer works, so an answer would not reach anyone.'], 'q.openDoc': ['Открыть документ', 'Open the document'], 'q.del': ['Удалить переписку', 'Delete this thread'], 'q.quick': ['Чек приложен.', 'The receipt is attached.'],
+  'pl.q.1': ['вопрос', 'question'], 'pl.q.2': ['вопроса', 'questions'], 'pl.q.5': ['вопросов', 'questions'],
   'pl.time.1': ['раз', 'time'], 'pl.time.2': ['раза', 'times'], 'pl.time.5': ['раз', 'times'],
 
   'p.trip': ['Рейс', 'Trip'], 'p.month': ['Месяц', 'Month'], 'p.year': ['Год', 'Year'], 'p.all': ['Всё время', 'All time'], 'p.allS': ['Всё', 'All'],
@@ -1172,7 +1188,7 @@ var I = {
   key: ic('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>'), out: ic('<path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4M10 16l-4-4 4-4M6 12h10"/>'), link: ic('<path d="M14 5h5v5M19 5l-8 8"/><path d="M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4"/>'),
   info: ic('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'), trash: ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'), refresh: ic('<path d="M20 11a8 8 0 10-2.3 6.3"/><path d="M20 4v7h-7"/>'),
   file: ic('<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4"/>', 1.9), check: ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 2.4), down: ic('<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/>', 2.1),
-  acc: ic('<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 7.5h8M8 12h.01M12 12h.01M16 12h.01M8 16.5h.01M12 16.5h.01M16 16.5h.01"/>', 2.1), share: ic('<path d="M12 15V4M8 8l4-4 4 4"/><path d="M6 11H5v9h14v-9h-1"/>'), copy: ic('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0014.5 4h-9A1.5 1.5 0 004 5.5v9A1.5 1.5 0 005.5 16H8"/>'),
+  acc: ic('<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 7.5h8M8 12h.01M12 12h.01M16 12h.01M8 16.5h.01M12 16.5h.01M16 16.5h.01"/>', 2.1), ask: ic('<path d="M4 5h16v11H10l-5 4v-4H4z"/>'), share: ic('<path d="M12 15V4M8 8l4-4 4 4"/><path d="M6 11H5v9h14v-9h-1"/>'), copy: ic('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0014.5 4h-9A1.5 1.5 0 004 5.5v9A1.5 1.5 0 005.5 16H8"/>'),
   clip: ic('<path d="M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.5 3.5 0 015 5L10 17.5a2 2 0 01-3-3l7.5-7.5"/>', 1.9), warn: ic('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>')
 };
 var EMB = {
@@ -1195,7 +1211,7 @@ var WORD = 'Accounting<b>Gladiator</b>';
 /* ---------------- state ---------------- */
 var S = {
   user: null, page: 'home', per: null, chart: Store.get('ag_chart') || 'gross', svF: 'all', fuelOpen: false, allRows: {},
-  acc: null, accOpen: {}, links: null, authMode: 'in', authEmail: '', loading: false, err: '', offline: false, loadedAt: 0, ready: false, stale: false, loaded: false
+  acc: null, accOpen: {}, links: null, notes: [], authMode: 'in', authEmail: '', loading: false, err: '', offline: false, loadedAt: 0, ready: false, stale: false, loaded: false
 };
 var D = { docs: [], weeks: [], draft: null };   /* rows as stored: ag_docs + the trip names of OwnerGladiator Hub */
 var M = null;                                   /* derived: flattened documents, trips, months, years */
@@ -1241,7 +1257,7 @@ async function loadAll() {
     if (seq !== loadSeq) return;
     D.docs = q.data || [];
     if (hub) { D.weeks = hub.weeks; D.draft = hub.draft; }
-    M = null; S.err = ''; S.offline = false; S.loaded = true; S.loadedAt = Date.now(); saveCache();
+    M = null; S.err = ''; S.offline = false; S.loaded = true; S.loadedAt = Date.now(); saveCache(); loadNotes();
   } catch (e) {
     if (seq !== loadSeq) return;
     S.err = errMsg(e); S.offline = true;
@@ -1481,8 +1497,8 @@ function pgHome() {
   if (!m.docs.length) return '<div class="pg">' + h + emptyBox(t('h.empty'), t('h.emptyT'), 'home') + '</div>';
   var list = curDocs(), T = C.totals(list);
   h += periodHtml(list);
-  if (!list.length) return '<div class="pg">' + h + '<div class="empty">' + t('h.emptyPer') + '</div>' + unpaidHtml() + '</div>';
-  h += heroHtml(T) + unpaidHtml() + kpiHome(T) + goAcc();
+  if (!list.length) return '<div class="pg">' + h + '<div class="empty">' + t('h.emptyPer') + '</div>' + qAlert() + unpaidHtml() + '</div>';
+  h += qAlert() + heroHtml(T) + unpaidHtml() + kpiHome(T) + goAcc();
   h += '<div class="dgrid g-2">' + breakdownHtml(T) + chartHtml(list) + '</div>' + tableHtml(list);
   var n = S.allRows.home ? list.length : 6;
   h += '<section>' + sec(t('h.recent'), list.length > 6 ? '<button class="lnk" data-act="allRows" data-k="home">' + (S.allRows.home ? t('c.less') : t('c.more', { n: list.length })) + '</button>' : '') + '<div class="list">' + list.slice(0, n).map(docRow).join('') + '</div></section>';
@@ -1591,6 +1607,7 @@ function pgAcc() {
     '<div class="grid2"><label class="fld"><span>' + t('a.from') + '</span><input class="in" type="date" id="ac-from" data-chg="accDate" data-k="from" value="' + a.from + '"></label><label class="fld"><span>' + t('a.to') + '</span><input class="in" type="date" id="ac-to" data-chg="accDate" data-k="to" value="' + a.to + '"></label></div>' +
     '<div class="fld"><span>' + t('a.basis') + '</span><div class="seg" style="grid-template-columns:1fr 1fr">' + ['pay', 'doc'].map(function (k) { return '<button class="' + (a.basis === k ? 'on' : '') + '" data-act="accBasis" data-v="' + k + '">' + t('a.' + k) + '</button>'; }).join('') + '</div></div>' +
     '<div class="hint">' + t(a.basis === 'pay' ? 'a.payH' : 'a.docH') + '</div></section>';
+  h += qHtml();
   if (!has) return '<div class="pg">' + h + '<div class="dgrid g-2"><div class="dcol">' + per + '<div class="empty">' + t('a.empty') + '</div></div><div class="dcol">' + lnkHtml(false) + '</div></div></div>';
   /* what it adds up to */
   var files = r.all.filter(function (o) { return o.file; }).length;
@@ -1642,6 +1659,77 @@ async function accShareFile() { if (!OUT || !OUT.file) return; try { await navig
 function saveFile(f) { var a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 60000); }
 function accDown() { if (OUT && OUT.file) saveFile(OUT.file); }
 function accOpenFile() { if (!OUT || !OUT.file) return; var u = URL.createObjectURL(OUT.file), w = null; try { w = window.open(u, '_blank'); } catch (e) { w = null; } if (!w) saveFile(OUT.file); setTimeout(function () { URL.revokeObjectURL(u); }, 600000); }
+/* ---- questions of the accountant: asked on his page next to a document, answered here ---- */
+var THR = null, noteSeq = 0;
+async function loadNotes() {
+  if (!sb || !S.user) return; var uid = S.user.id, seq = ++noteSeq;
+  try {
+    var q = await sb.from('ag_share_notes').select('id,share_id,who,doc_id,thread,about,author,body,done,created_at').eq('user_id', uid).order('id', { ascending: true }).limit(2000); if (q.error) throw q.error;
+    if (!S.user || S.user.id !== uid || seq !== noteSeq) return;
+    var was = JSON.stringify(S.notes); S.notes = q.data || [];
+    /* never redraw under his hands: a field he is typing in keeps its place, the news shows on the next screen */
+    var a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    if (was !== JSON.stringify(S.notes) && S.ready && !SHEET) { if (typing) renderChrome(); else render(); }
+  } catch (e) { /* offline: the last known ones stay */ }
+}
+function threads() {
+  var by = {}, list = [];
+  (S.notes || []).forEach(function (n) { var x = by[n.thread]; if (!x) { x = by[n.thread] = { key: n.thread, share: n.share_id, who: n.who, doc: n.doc_id, about: n.about, all: /:all$/.test(n.thread), msgs: [] }; list.push(x); } x.msgs.push(n); if (n.who) x.who = n.who; });
+  list.forEach(function (x) { x.last = x.msgs[x.msgs.length - 1]; x.open = !!x.share && x.last.author === 'acc' && !x.last.done; });
+  return list.sort(function (a, b) { return (b.open - a.open) || (b.last.id - a.last.id); });
+}
+function thrFind(k) { var l = threads(); for (var i = 0; i < l.length; i++) if (l[i].key === k) return l[i]; return null; }
+function thrDoc(x) { return x.doc ? find(model().docs, x.doc) : null; }
+function thrAbout(x) { var o = thrDoc(x); return x.all ? t('q.all') : o ? [docTitle(o), usd(o.amount), dS(o.date)].join(' · ') : x.about; }
+function qAlert() {
+  var n = threads().filter(function (x) { return x.open; }).length; if (!n) return '';
+  return '<div class="alert b">' + I.ask + '<div class="g"><b>' + t('q.alert', { n: pl(n, 'q') }) + '</b><br><span class="mut">' + t('q.alertS') + '</span></div><button class="btn g sm" data-act="go" data-p="acc">' + t('h.show') + '</button></div>';
+}
+function qItem(x, inDoc) {
+  var o = thrDoc(x), q = null; x.msgs.forEach(function (n) { if (n.author === 'acc') q = n; }); q = q || x.last;
+  return '<div class="qa"><div class="h"><b>' + esc(x.who || t('q.acc')) + '</b><span>' + dS(isoOf(q.created_at)) + '</span></div><div class="t">' + esc(q.body) + '</div>' + (inDoc ? '' : x.all || !o ? '<div class="d">' + esc(thrAbout(x)) + '</div>' : '<button class="d" data-act="doc" data-id="' + esc(o.id) + '">' + esc(thrAbout(x)) + '</button>') +
+    '<div class="btns"><button class="btn' + (x.open ? '' : ' g') + '" data-act="thrOpen" data-k="' + esc(x.key) + '">' + t(x.open ? 'q.reply' : 'a.open') + '</button>' + (x.open && !inDoc && o && !o.file ? '<button class="btn g" data-act="edit" data-id="' + esc(o.id) + '">' + I.clip + t('q.attach') + '</button>' : '') + '</div></div>';
+}
+/* the block on the accountant's page, or (with a document) inside that document */
+function qHtml(docId) {
+  var l = threads().filter(function (x) { return !docId || x.doc === docId; }), op = l.filter(function (x) { return x.open; }), old = l.filter(function (x) { return !x.open; }); if (!l.length) return '';
+  if (docId) return '<h4>' + t('q.t') + '</h4><div class="list">' + l.map(function (x) { return qItem(x, true); }).join('') + '</div>';
+  var on = S.accOpen.oldq;
+  return '<section>' + sec(t('q.t')) + '<div class="card" style="overflow:hidden' + (op.length ? ';border-color:var(--blu)' : '') + '">' + op.map(function (x) { return qItem(x); }).join('') + (old.length ? '<button class="qmore"' + (op.length ? '' : ' style="border-top:0"') + ' data-act="thrOld" aria-expanded="' + !!on + '">' + t('q.old', { n: old.length }) + I[on ? 'x' : 'chev'] + '</button>' + (on ? old.map(function (x) { return qItem(x); }).join('') : '') : '') + '</div></section>';
+}
+function qNote(docId) { return threads().filter(function (x) { return x.open && x.doc === docId; }).map(function (x) { return '<div class="note"><b>' + esc(x.who || t('q.acc')) + ':</b> ' + esc(x.last.body) + '</div>'; }).join(''); }
+function thrOpen(k) { THR = { key: k, text: '', sent: false, busy: false, err: '' }; if (!S.links) loadLinks(); thrRender(); }
+function thrRender() {
+  var x = THR && thrFind(THR.key); if (!x) return;
+  var o = thrDoc(x), ln = S.links ? find(S.links, x.share) : null, dead = !x.share || (S.links && (!ln || (ln.expires_at && new Date(ln.expires_at) < new Date())));
+  openSheet(sheetHd(esc(x.who || t('q.acc')), esc(thrAbout(x))) + '<div class="stack">' + x.msgs.map(function (n) { return '<div class="bub' + (n.author === 'owner' ? ' me' : '') + '"><small>' + esc(n.author === 'owner' ? t('q.me') : x.who || t('q.acc')) + ' · ' + dS(isoOf(n.created_at)) + '</small>' + esc(n.body) + '</div>'; }).join('') + '</div>' +
+    (dead ? '<div class="alert">' + I.info + '<div class="g">' + t('q.dead') + '</div></div>'
+      : THR.sent ? '<div class="alert ok">' + I.check + '<div class="g">' + t('q.sentS') + '</div></div><div class="btns"><button class="btn g" data-act="lnkCopy" data-id="' + esc(x.share) + '">' + I.copy + t('a.copy') + '</button>' + (navigator.share && ln ? '<button class="btn g" data-act="lnkSend" data-id="' + esc(x.share) + '">' + I.share + t('a.share') + '</button>' : '') + '</div>'
+      : '<textarea class="in" id="th-t" rows="3" maxlength="1000" data-inp="thr" placeholder="' + esc(t('q.ph')) + '" aria-label="' + esc(t('q.reply')) + '">' + esc(THR.text) + '</textarea>' +
+        (o && o.file && x.open ? '<div class="chips"><button class="chip" data-act="thrQuick">' + L['q.quick'][acc().lang === 'en' ? 1 : 0] + '</button></div>' : '') +
+        '<div class="msg err" role="status">' + esc(THR.err) + '</div><button class="btn" data-act="thrSend"' + (THR.busy ? ' disabled' : '') + '>' + t('q.reply') + '</button>') +
+    (o ? '<button class="btn g" data-act="' + (o.file || o.kind === 'statement' ? 'doc' : 'edit') + '" data-id="' + esc(o.id) + '">' + (o.file ? I.file + t('q.openDoc') : I.clip + t('q.attach')) + '</button>' : '') +
+    (x.open && !dead ? '<button class="btn g" data-act="thrDone">' + t('q.done') + '</button>' : '') + (!x.open && !THR.sent ? '<button class="btn d" data-act="thrDel">' + t('q.del') + '</button>' : ''), 'thr');
+}
+async function thrSend() {
+  var x = THR && thrFind(THR.key), s = THR ? THR.text.trim() : '', me = THR; if (!x || !s || THR.busy) return;
+  THR.busy = true; THR.err = ''; thrRender(); var q;
+  try { q = await sb.from('ag_share_notes').insert({ share_id: x.share, who: x.who, doc_id: x.doc, thread: x.key, about: x.about, author: 'owner', body: s.slice(0, 1000) }).select().single(); } catch (e) { q = { error: e }; }
+  me.busy = false; if (q.error) { me.err = t('c.err', { m: errMsg(q.error) }); if (THR === me && SHEET && SHEET.kind === 'thr') thrRender(); return; }
+  noteSeq++; S.notes = S.notes.concat([q.data]); me.sent = true; me.text = ''; render(); if (THR === me && SHEET && SHEET.kind === 'thr') thrRender(); else toast(t('q.sent'));
+}
+async function thrDone() {
+  var x = THR && thrFind(THR.key); if (!x) return; var q;
+  try { q = await sb.from('ag_share_notes').update({ done: true }).eq('id', x.last.id); } catch (e) { q = { error: e }; }
+  if (q.error) { toast(t('c.err', { m: errMsg(q.error) }), 4000); return; }
+  noteSeq++; S.notes = S.notes.map(function (n) { return n.id === x.last.id ? Object.assign({}, n, { done: true }) : n; }); closeSheet(); render(); toast(t('q.closed'));
+}
+async function thrDel() {
+  var k = THR && THR.key, q; if (!k) return;
+  try { q = await sb.from('ag_share_notes').delete().eq('thread', k); } catch (e) { q = { error: e }; }
+  if (q.error) { toast(t('c.err', { m: errMsg(q.error) }), 4000); return; }
+  noteSeq++; S.notes = S.notes.filter(function (n) { return n.thread !== k; }); closeSheet(); render(); toast(t('c.deleted'));
+}
 /* ---- links ---- */
 var LNK = null;
 function lnkUrl(id) { return siteUrl().replace(/index\.html$/, '') + 'r/#' + id; }
@@ -1697,7 +1785,7 @@ async function lnkSend(id) {
 async function lnkOff(id) {
   var q; try { q = await sb.from('ag_shares').delete().eq('id', id); } catch (e) { q = { error: e }; }
   if (q.error) { toast(t('c.err', { m: errMsg(q.error) }), 4000); render(); return; }
-  S.links = (S.links || []).filter(function (x) { return x.id !== id; }); render(); toast(t('a.offOk'));
+  S.links = (S.links || []).filter(function (x) { return x.id !== id; }); render(); loadNotes(); toast(t('a.offOk'));
 }
 
 /* ---------------- more ---------------- */
@@ -1722,7 +1810,8 @@ function pgMore() {
 /* ---------------- chrome ---------------- */
 var NAV = [['home', 'home', 'nav.home'], ['st', 'st', 'nav.st'], ['svc', 'svc', 'nav.svc'], ['exp', 'exp', 'nav.exp'], ['more', 'more', 'nav.more']];
 function renderChrome() {
-  function list(items, on) { return items.map(function (n) { return '<button data-act="go" data-p="' + n[0] + '"' + (on === n[0] ? ' class="on" aria-current="page"' : '') + '>' + I[n[1]] + '<span>' + t(n[2]) + '</span></button>'; }).join(''); }
+  var qn = threads().filter(function (x) { return x.open; }).length;
+  function list(items, on) { return items.map(function (n) { return '<button data-act="go" data-p="' + n[0] + '"' + (on === n[0] ? ' class="on" aria-current="page"' : '') + '>' + I[n[1]] + '<span>' + t(n[2]) + '</span>' + (qn && n[0] === (items === NAV ? 'more' : 'acc') ? '<em class="bdg">' + qn + '</em>' : '') + '</button>'; }).join(''); }
   /* the phone bar has room for five: there the accountant's page is reached from Summary and More */
   $('#nav-in').innerHTML = list(NAV, S.page === 'acc' ? 'more' : S.page);
   var btns = list(NAV.slice(0, 4).concat([['acc', 'acc', 'nav.acc']], NAV.slice(4)), S.page);
@@ -1750,7 +1839,7 @@ function render() {
 function go(p, noHist) {
   if (!PAGES[p]) p = 'home';
   var same = S.page === p; S.page = p;
-  if (p === 'acc') loadLinks();
+  if (p === 'acc') { loadLinks(); loadNotes(); }
   if (!same && !noHist) { try { history.pushState({ p: p }, ''); } catch (e) { /* ignore */ } }
   render();
   if (!same) window.scrollTo(0, 0);
@@ -1868,7 +1957,7 @@ function openDoc(id) {
   var o = find(model().docs, id); if (!o) return;
   if (o.kind === 'expense' || o.kind === 'income') { openEdit(o); return; }
   if (!SHEET || SHEET.id !== id) S.fuelOpen = false;
-  openSheet(o.kind === 'statement' ? stSheet(o) : invSheet(o), 'doc', true); SHEET.id = id;
+  openSheet((o.kind === 'statement' ? stSheet(o) : invSheet(o)) + qHtml(id), 'doc', true); SHEET.id = id;
 }
 async function openFile(id) {
   var r = find(D.docs, id); if (!r || !r.file_path || !sb) return;
@@ -1959,6 +2048,7 @@ function editHtml() {
     else h += '<label class="fld"><span>' + t('e.cat') + '</span><select class="in" id="ed-cat" data-chg="edCat">' + catOptions(ED.catNew ? '' : f.cat) + '</select></label>' + (ED.catNew ? fld(t('cat.newPh'), 'ed-catc', f.catc || '', 'autocomplete="off"') : '') + vehSeg(f.veh);
   }
   h += '<label class="fld"><span>' + t('c.note') + '</span><textarea class="in" id="ed-note" rows="2">' + esc(f.note) + '</textarea></label>';
+  if (o) h += qNote(o.id);
   if (k !== 'statement' || !o || !o.file) h += attachHtml();
   h += '<div id="ed-msg" class="msg err" role="status"></div><button class="btn" id="ed-save" data-act="edSave">' + t('c.save') + '</button>';
   if (o && (k === 'expense' || k === 'income')) h += '<button class="btn d" data-act="del" data-id="' + esc(o.id) + '">' + I.trash + '<span>' + t('c.del') + '</span></button>';
@@ -2221,7 +2311,7 @@ async function handleSession(session) {
   var boot = $('#boot');
   if (session && session.user) {
     if (S.user && S.user.id === session.user.id) { S.user = session.user; return; }
-    S.user = session.user; S.ready = false; S.loaded = false; S.page = 'home'; S.per = null; S.acc = null; S.accOpen = {}; S.links = null; M = null; D = { docs: [], weeks: [], draft: null };
+    S.user = session.user; S.ready = false; S.loaded = false; S.page = 'home'; S.per = null; S.acc = null; S.accOpen = {}; S.links = null; S.notes = []; M = null; D = { docs: [], weeks: [], draft: null };
     $('#auth').hidden = true; $('#app').hidden = false;
     if (starting) return; starting = true;
     if (loadCache()) { S.ready = true; S.loaded = true; render(); if (boot) boot.hidden = true; } else renderChrome();
@@ -2290,6 +2380,9 @@ var ACT = {
   accMake: function (el) { accMake(el.dataset.k); },
   accStop: function () { if (OUT) OUT.stop = true; closeSheet(); },
   accShare: function () { accShareFile(); }, accDown: function () { accDown(); }, accOpen: function () { accOpenFile(); },
+  thrOpen: function (el) { thrOpen(el.dataset.k); }, thrSend: function () { thrSend(); }, thrDone: function () { thrDone(); }, thrQuick: function (el) { THR.text = el.textContent; thrRender(); var e = $('#th-t'); if (e) e.focus(); },
+  thrOld: function () { S.accOpen.oldq = !S.accOpen.oldq; render(); },
+  thrDel: function (el) { if (el.dataset.sure) { el.disabled = true; thrDel(); return; } el.dataset.sure = '1'; el.textContent = t('c.delSure'); },
   lnkNew: function () { lnkForm(); }, lnkDays: function (el) { LNK.title = $('#ln-who').value; LNK.days = +el.dataset.v; lnkForm(true); }, lnkSave: function (el) { lnkSave(el); },
   lnkCopy: function (el) { lnkCopy(el.dataset.id); }, lnkSend: function (el) { lnkSend(el.dataset.id); },
   lnkOff: function (el) {
@@ -2319,7 +2412,7 @@ var CHG = {
   accStm: function (el) { acc().stm = el.checked; accSave(); render(); },
   impReplace: function (el) { var it = IMP && IMP.items[+el.dataset.i]; if (it) { it.replace = el.checked; it.on = el.checked; renderImport(); } }
 };
-var INP = { acc: function (el) { acc()[el.dataset.k] = el.value; accSave(); }, imp: function (el) { var it = IMP && IMP.items[+el.dataset.i]; if (it && it.f) it.f[el.dataset.f] = el.value; } };
+var INP = { thr: function (el) { if (THR) THR.text = el.value; }, acc: function (el) { acc()[el.dataset.k] = el.value; accSave(); }, imp: function (el) { var it = IMP && IMP.items[+el.dataset.i]; if (it && it.f) it.f[el.dataset.f] = el.value; } };
 document.addEventListener('touchstart', function () {}, { passive: true });
 document.addEventListener('click', function (e) {
   if (e.target === $('#sheet-bg')) { if (!(IMP && IMP.saving) && !(ED && ED.busy)) closeSheet(); return; }
@@ -2368,7 +2461,7 @@ function init() {
     }, 0);
   });
 }
-window.__ag = { S: S, get D() { return D; }, get M() { return M; }, C: C, P: P, render: render, go: go, t: t, refresh: refresh, importFiles: importFiles };
+window.__ag = { S: S, loadNotes: loadNotes, get D() { return D; }, get M() { return M; }, C: C, P: P, render: render, go: go, t: t, refresh: refresh, importFiles: importFiles };
 init();
 
 })();

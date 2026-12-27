@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#eef0f3">
 <title>Income &amp; expenses</title>
-<!-- Accounting Gladiator: the accountant's page. Read only, no account: the part after # is the key (table ag_shares), the data comes from the edge function ag-share.
+<!-- Accounting Gladiator: the accountant's page. No account; the numbers are read only, questions can be asked (table ag_share_notes): the part after # is the key (table ag_shares), the data comes from the edge function ag-share.
      The numbers, the PDF, the Excel workbook and the ZIP are made here by the same ../calc.js and ../report.js as in the app. -->
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
 <style>
@@ -55,7 +55,7 @@ th:first-child,td:first-child{text-align:left;padding-left:20px;white-space:norm
 tr.sum td{background:var(--soft);font-weight:700}td b{font-weight:700}
 .bar{display:block;height:6px;border-radius:3px;background:var(--acc);min-width:2px}
 .grp{display:flex;justify-content:space-between;gap:12px;padding:12px 20px 7px;font-weight:700;border-top:1px solid var(--line);background:var(--soft)}
-.row{display:grid;grid-template-columns:46px 104px minmax(0,1fr) auto 116px;gap:2px 12px;align-items:baseline;padding:10px 20px;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:46px 104px minmax(0,1fr) auto 196px;gap:2px 12px;align-items:baseline;padding:10px 20px;border-top:1px solid var(--line)}
 .row .c{font-weight:700}.row .n{overflow-wrap:anywhere}.row .n small{display:block;font-size:12.5px;color:var(--mut)}.row .a{font-weight:700;text-align:right;white-space:nowrap}.row .f{text-align:right;font-size:14px;white-space:nowrap}
 .row .f a{font-weight:700}.row .f span{color:var(--red)}.row .f span.d{color:var(--dim)}
 details{border-top:1px solid var(--line)}details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-marker{display:none}
@@ -68,13 +68,24 @@ details[open]>summary .c::before{transform:rotate(45deg)}
 .xm{display:none;font-size:12.5px;color:var(--mut)}
 ul{padding-left:18px}li{margin:4px 0}
 .big{text-align:center;padding:56px 20px}.big b{display:block;font-family:var(--fd);font-size:24px;margin-bottom:6px}
+.row .f{display:flex;align-items:center;justify-content:flex-end;gap:12px}
+.q{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--card);border-radius:9px;padding:5px 9px;font-size:13px;font-weight:700;color:var(--mut);white-space:nowrap}
+.q svg{width:14px;height:14px;flex:none}.q:hover{border-color:var(--dim);color:var(--ink)}.q.w{background:#fff3d0;border-color:#efcf76;color:#7a5400}.q.a{background:#e3f4ec;border-color:#a9dbc4;color:var(--grn)}
+.thr{border-top:1px dashed var(--line);background:#fbfbfc;padding:14px 20px 16px 66px}
+.m{max-width:640px;border-radius:12px;padding:9px 13px;margin-bottom:8px;background:#fff;border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}.m.o{background:#e9f6f0;border-color:#c3e5d5}
+.m small{display:block;font-size:12px;color:var(--mut);font-weight:700;margin-bottom:1px}
+.thr textarea,.gen textarea{display:block;width:100%;max-width:640px;min-height:74px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;resize:vertical;background:#fff;color:var(--ink)}
+.snd{display:flex;align-items:center;gap:10px 14px;margin-top:8px;flex-wrap:wrap;max-width:640px}.snd button{border:0;border-radius:11px;background:var(--ink);color:#fff;font-weight:700;padding:10px 18px}.snd button:disabled{opacity:.5}.snd .e{color:var(--red);font-size:13.5px}
+.tip{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mut)}.tip svg{width:18px;height:18px;flex:none}.tip b{color:var(--ink)}
+.about{font-size:13px;color:var(--mut);font-weight:700;margin:12px 0 6px}
 footer{font-size:12.5px;color:var(--mut);text-align:center;line-height:1.6}
 @media (max-width:719px){
 .pad{padding:15px 15px}.hd{padding:14px 15px 9px}.grp{padding:11px 15px 7px}
 .hero{grid-template-columns:1fr 1fr}.hero>div:first-child{grid-column:1/-1}.hero>div:first-child .v{font-size:36px}.hero .v{font-size:26px}
 .dl{grid-template-columns:1fr 1fr}.dl .main{grid-column:1/-1}
 .row{grid-template-columns:44px minmax(0,1fr) auto;padding:10px 15px}.row .d{grid-column:2;grid-row:2;font-size:12.5px;color:var(--mut)}.row .n{grid-column:2;grid-row:1}.row .c{grid-row:1}.row .a{grid-column:3;grid-row:1}.row .f{grid-column:3;grid-row:2;font-size:13.5px}
-.in{grid-template-columns:1fr;padding:2px 15px 14px 15px}
+.in{grid-template-columns:1fr;padding:2px 15px 14px 15px}.thr{padding:12px 15px 14px}.row .f{gap:9px}.row .n{min-height:20px}.q{padding:6px 9px}
+.row .f{grid-column:2/-1;grid-row:3;margin-top:7px;justify-content:flex-start}.row .d{grid-row:2}
 .xw{display:none}.xm{display:block}.ct th:nth-child(4),.ct td:nth-child(4){padding-right:15px}th:first-child,td:first-child{padding-left:15px}th:last-child,td:last-child{padding-right:15px}th,td{padding-left:7px;padding-right:7px}
 header img{width:40px;height:40px}h1{font-size:23px}
 }
@@ -95,6 +106,10 @@ var X = {
   err: ['Не удалось загрузить', 'Could not load'], errS: ['Проверьте интернет и обновите страницу.', 'Check your connection and reload the page.'],
   pdf: ['PDF с чеками', 'PDF with receipts'], xlsx: ['Excel', 'Excel'], zip: ['Все файлы (ZIP)', 'All files (ZIP)'], step: ['Собираю файл: {a} из {b}', 'Building the file: {a} of {b}'], prep: ['Собираю файл…', 'Building the file…'], done: ['Файл сохранён: {n}', 'Saved: {n}'], bad: ['Не удалось вложить: {n}', 'Could not be added: {n}'], fail: ['Не получилось. Обновите страницу и попробуйте ещё раз.', 'That did not work. Reload the page and try again.'],
   rec: ['Чек', 'Receipt'], stm: ['Стейтмент', 'Statement'], incH: ['Нажмите на строку, чтобы увидеть удержания и грузы', 'Click a line to see what was withheld and the loads'],
+  ask: ['Вопрос', 'Ask'], wait: ['Ждёт ответа', 'Waiting'], ansd: ['Есть ответ', 'Answered'], clsd: ['Закрыт', 'Closed'], clsdS: ['Владелец закрыл этот вопрос.', 'The owner closed this question.'], you: ['Вы', 'You'], owner: ['Владелец', 'Owner'],
+  tip: ['Есть вопрос по строке? Нажмите <b>«Вопрос»</b> рядом с ней. Владелец увидит его в своём приложении, ответ появится здесь же.', 'A question about a line? Press <b>“Ask”</b> next to it. The owner sees it in his app and the answer appears here.'],
+  cnt: ['Ваши вопросы: {a}. С ответом: {b}.', 'Your questions: {a}. Answered: {b}.'], ph: ['Напишите вопрос…', 'Type your question…'], more: ['Написать ещё…', 'Add a message…'], send: ['Отправить', 'Send'], sending: ['Отправляю…', 'Sending…'],
+  lim: ['Слишком много вопросов подряд. Подождите минуту.', 'Too many questions in a row. Please wait a minute.'], nosend: ['Не отправилось. Проверьте интернет и попробуйте ещё раз.', 'Not sent. Check your connection and try again.'], gen: ['Общий вопрос', 'A general question'], genH: ['Обо всём отчёте, не о конкретной строке', 'About the whole report, not one line'], old: ['Документ изменён или убран из периода', 'The document was changed or left this period'],
   until: ['Ссылка работает до {d}.', 'The link works until {d}.'], live: ['Данные обновляются сами, когда владелец добавляет документы.', 'The numbers update by themselves when the owner adds documents.'], seen: ['Владелец видит, когда ссылку открывали.', 'The owner can see when the link was opened.'], by: ['Сделано в Accounting Gladiator', 'Made with Accounting Gladiator']
 };
 var DATA = null, LANG = 'en', REP = null, at = 0, busy = false;
@@ -117,13 +132,31 @@ async function load(first) {
   try { r = await fetch(FN, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, visitor: visitor(), device: device() }) }); } catch (e) { r = null; }
   if (r && r.status === 404) { DATA = null; big(x('gone'), x('goneS')); return false; }
   if (!r || !r.ok) { if (first) big(x('err'), x('errS')); return false; }
-  DATA = await r.json(); at = Date.now(); if (first && !saved && DATA.opts.lang) LANG = DATA.opts.lang; render(); return true;
+  DATA = await r.json(); at = notesAt = Date.now(); if (first && !saved && DATA.opts.lang) LANG = DATA.opts.lang; render(); return true;
 }
 function build() { var o = DATA.opts || {}; return R.build(DATA.docs.map(C.norm), DATA.weeks, DATA.draft, { from: DATA.from, to: DATA.to, basis: DATA.basis, lang: LANG, co: o.co, name: o.name, note: o.note, today: C.today() }); }
+/* ---- questions: one thread per document, and "all" for the whole report ---- */
+var OPEN = {}, DRAFT = {}, ERR = {}, SENDING = '', BUB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>', notesAt = 0;
+function notesOf(k) { return (DATA.notes || []).filter(function (n) { return String(n.thread).split(':').pop() === k; }); }
+function stateOf(l) { var e = l[l.length - 1]; return !e ? '' : e.author === 'owner' ? 'a' : e.done ? 'c' : 'w'; }
+function askBtn(k) { var s = stateOf(notesOf(k)); return '<button class="q ' + (s === 'c' ? '' : s) + '" data-q="' + esc(k) + '" aria-expanded="' + !!OPEN[k] + '">' + BUB + x(s === 'w' ? 'wait' : s === 'a' ? 'ansd' : s === 'c' ? 'clsd' : 'ask') + '</button>'; }
+function msgs(l) { var w = REP.w; return l.map(function (n) { return '<div class="m' + (n.author === 'owner' ? ' o' : '') + '"><small>' + esc(n.author === 'owner' ? (REP.name || x('owner')) : x('you')) + ' · ' + w.d(C.iso(new Date(n.created_at)), false) + '</small>' + esc(n.body) + '</div>'; }).join('') + (stateOf(l) === 'c' ? '<div class="small mut" style="margin-bottom:8px">' + x('clsdS') + '</div>' : ''); }
+function form(k, has) { return '<textarea maxlength="1000" data-t="' + esc(k) + '" placeholder="' + esc(x(has ? 'more' : 'ph')) + '" aria-label="' + esc(x('ask')) + '">' + esc(DRAFT[k] || '') + '</textarea><div class="snd"><button data-s="' + esc(k) + '"' + (SENDING ? ' disabled' : '') + '>' + x(SENDING === k ? 'sending' : 'send') + '</button>' + (ERR[k] ? '<span class="e" role="alert">' + esc(ERR[k]) + '</span>' : '') + '</div>'; }
+function thread(k) { if (!OPEN[k]) return ''; var l = notesOf(k); return '<div class="thr">' + msgs(l) + form(k, l.length > 0) + '</div>'; }
+async function send(k) {
+  var q = (DRAFT[k] || '').trim(), r = null, j = null; if (!q || SENDING) return; SENDING = k; ERR[k] = ''; render();
+  try { r = await fetch(FN, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, ask: { doc: k === 'all' ? null : k, text: q } }) }); j = await r.json(); } catch (e) { r = null; }
+  SENDING = '';
+  if (r && r.ok && j && j.notes) { DATA.notes = j.notes; notesAt = Date.now(); DRAFT[k] = ''; } else if (r && r.status === 404) { big(x('gone'), x('goneS')); return; } else ERR[k] = x(r && r.status === 429 ? 'lim' : 'nosend');
+  render();
+}
+async function freshNotes() {
+  try { var r = await fetch(FN, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, notes: 1 }) }); if (!r.ok) return; var j = await r.json(); notesAt = Date.now(); if (JSON.stringify(j.notes) !== JSON.stringify(DATA.notes)) { DATA.notes = j.notes; render(); } } catch (e) { /* the next visit will do */ }
+}
 function fileCell(o, st) { var u = DATA.files[o.id]; return u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + x(st ? 'stm' : 'rec') + '</a>' : st ? '<span class="d">' + REP.w.t('noFileS') + '</span>' : '<span>' + REP.w.t('noFile') + '</span>'; }
 function expRow(o) {
   var w = REP.w, wh = R.what(o, w), s = [w.veh(o.veh), o.ref, o.note].filter(Boolean).join(' · ');
-  return '<div class="row"><span class="c">' + o.code + '</span><span class="d">' + w.d(o.rd) + '</span><span class="n">' + esc(R.vendor(o, w) + (wh ? ' — ' + wh : '')) + (s ? '<small>' + esc(s) + '</small>' : '') + '</span><span class="a">' + R.usd(o.amount) + '</span><span class="f">' + fileCell(o, o.kind === 'income') + '</span></div>';
+  return '<div class="row"><span class="c">' + o.code + '</span><span class="d">' + w.d(o.rd) + '</span><span class="n">' + esc(R.vendor(o, w) + (wh ? ' — ' + wh : '')) + (s ? '<small>' + esc(s) + '</small>' : '') + '</span><span class="a">' + R.usd(o.amount) + '</span><span class="f">' + fileCell(o, o.kind === 'income') + askBtn(o.id) + '</span></div>' + thread(o.id);
 }
 function stRow(o) {
   var w = REP.w, d = o.d, per = C.isISO(o.pStart) && C.isISO(o.pEnd) ? w.range(o.pStart, o.pEnd) : '… – ' + w.d(o.pEnd || o.date);
@@ -131,7 +164,7 @@ function stRow(o) {
   if (!ded.length || Math.abs(sum - o.ded) > 0.011) ded = Object.keys(o.dedBy).map(function (k) { return { key: k, total: o.dedBy[k] }; });
   var l = ded.map(function (q) { var k = q.key === 'tax' ? 'reg' : q.key || 'other', t = String(q.desc || q.type || '').replace(/^from_gross:\s*/i, ''); return '<div class="ln"><span>' + esc(w.cat(k)) + (t ? ' <span class="mut">· ' + esc(t) + '</span>' : '') + '</span><span>' + R.usd(q.total) + '</span></div>'; }).join('');
   var g = (Array.isArray(d.loads) ? d.loads : []).map(function (q) { function p(s) { return String(s || '').replace(/,(?=\S)/g, ', '); } return '<div class="ln"><span>' + esc(p(q.pu) + ' → ' + p(q.del)) + '</span><span>' + R.usd(q.gross) + '</span></div>'; }).join('');
-  return '<details><summary><div class="row"><span class="c">' + o.code + '</span><span class="d">' + w.d(o.rd) + '</span><span class="n">' + esc(o.title) + '<small>' + esc([o.ref, per].filter(Boolean).join(' · ')) + '</small></span><span class="a">' + R.usd(o.gross) + '</span><span class="f">' + fileCell(o, true) + '</span></div></summary><div class="in"><div><h3>' + w.t('ded') + ' · ' + R.usd(o.ded) + '</h3>' + l + '<div class="ln"><b>' + w.t('recv') + '</b><b>' + R.usd(o.net) + '</b></div></div>' + (g ? '<div><h3>' + w.t('fLoads') + (o.miles ? ' · ' + R.int(o.miles) + ' mi' : '') + '</h3>' + g + '</div>' : '') + '</div></details>';
+  return '<details><summary><div class="row"><span class="c">' + o.code + '</span><span class="d">' + w.d(o.rd) + '</span><span class="n">' + esc(o.title) + '<small>' + esc([o.ref, per].filter(Boolean).join(' · ')) + '</small></span><span class="a">' + R.usd(o.gross) + '</span><span class="f">' + fileCell(o, true) + askBtn(o.id) + '</span></div></summary><div class="in"><div><h3>' + w.t('ded') + ' · ' + R.usd(o.ded) + '</h3>' + l + '<div class="ln"><b>' + w.t('recv') + '</b><b>' + R.usd(o.net) + '</b></div></div>' + (g ? '<div><h3>' + w.t('fLoads') + (o.miles ? ' · ' + R.int(o.miles) + ' mi' : '') + '</h3>' + g + '</div>' : '') + '</div></details>' + thread(o.id);
 }
 function render() {
   REP = build(); var r = REP, w = r.w, t = w.t, T = r.T, base = r.income, neg = r.profit < 0; document.documentElement.lang = LANG;
@@ -145,6 +178,8 @@ function render() {
     (base > 0 ? '<div class="stk">' + seg.map(function (s) { return '<i style="width:' + (s[1] / all * 100).toFixed(2) + '%;background:' + s[2] + '"></i>'; }).join('') + '</div><div class="lgd">' + seg.map(function (s) { return '<span><i style="background:' + s[2] + '"></i>' + s[0] + ' <b>' + R.usd(s[1]) + '</b></span>'; }).join('') + '</div>' : '') +
     (T.stN ? '<div class="bank">' + t('bank', { a: R.usd(r.received) }) + (T.income ? t('bankInc', { a: R.usd(T.income) }) : '') + '</div>' : '') + '</section>';
   h += '<div class="dl"><button class="main" data-k="pdf">' + DL + x('pdf') + '</button><button data-k="xlsx">' + DL + x('xlsx') + '</button><button data-k="zip">' + DL + x('zip') + '</button></div><div class="st" id="st" role="status"></div>';
+  var ks = {}; (DATA.notes || []).forEach(function (n) { (ks[n.thread] = ks[n.thread] || []).push(n); }); var kl = Object.keys(ks), an = kl.filter(function (k) { return stateOf(ks[k]) === 'a'; }).length;
+  h += '<div class="tip">' + BUB + '<span>' + (kl.length ? '<b>' + x('cnt', { a: kl.length, b: an }) + '</b> ' : '') + x('tip') + '</span></div>';
   var mx = r.cats.length ? r.cats[0].sum || 1 : 1;
   h += '<section class="card"><div class="hd"><h2>' + t('byCat') + '</h2></div><div class="tw"><table class="ct"><thead><tr><th>' + t('cat') + '</th><th class="xw">' + t('heldS') + '</th><th class="xw">' + t('ownS') + '</th><th>' + t('total') + '</th><th class="xw" style="width:22%"></th></tr></thead><tbody>' + r.cats.map(function (c) { return '<tr><td>' + esc(w.cat(c.key)) + (c.held && c.own ? '<small class="xm">' + t('heldS') + ' ' + R.usd(c.held) + '<br>' + t('ownS') + ' ' + R.usd(c.own) + '</small>' : '<small class="xm">' + t(c.held ? 'heldS' : 'ownS') + '</small>') + '</td><td class="xw">' + (c.held ? R.usd(c.held) : '') + '</td><td class="xw">' + (c.own ? R.usd(c.own) : '') + '</td><td><b>' + R.usd(c.sum) + '</b></td><td class="xw"><span class="bar" style="width:' + Math.max(0, c.sum / mx * 100).toFixed(1) + '%"></span></td></tr>'; }).join('') +
     '<tr class="sum"><td>' + t('total') + '</td><td class="xw">' + R.usd(r.held) + '</td><td class="xw">' + R.usd(r.own) + '</td><td>' + R.usd(r.exp) + '</td><td class="xw"></td></tr></tbody></table></div></section>';
@@ -157,10 +192,16 @@ function render() {
   var f = [[t('fSt'), T.stN], [t('fLoads'), T.loads], [t('fMiles'), T.miles], [t('fGal'), r.gal], [t('fDays'), r.days]].filter(function (q) { return q[1]; });
   if (f.length) h += '<section class="card pad"><h2 style="margin-bottom:10px">' + t('facts') + '</h2><div class="facts">' + f.map(function (q) { return '<div><span>' + q[0] + '</span><b>' + R.int(q[1]) + '</b></div>'; }).join('') + '</div>' + (r.trips.length ? '<div class="small mut" style="margin-top:10px">' + r.trips.map(function (q) { return esc(q.name) + ': ' + w.d(q.a) + ' – ' + (q.live ? '…' : w.d(q.b)); }).join('<br>') + '</div>' : '') + '</section>';
   h += '<section class="card pad"><h2 style="margin-bottom:6px">' + t('notes') + '</h2><ul>' + r.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></section>';
+  /* the general thread, then threads whose document is no longer in this report */
+  var ids = {}; r.all.forEach(function (o) { ids[o.id] = 1; });
+  var old = kl.filter(function (k) { var d = k.split(':').pop(); return d !== 'all' && !ids[d]; }), gl = notesOf('all');
+  h += '<section class="card pad gen" id="gen"><h2>' + x('gen') + '</h2><div class="small mut" style="margin:2px 0 12px">' + x('genH') + '</div>' + msgs(gl) + form('all', gl.length > 0) + old.map(function (k) { return '<div class="about">' + esc(ks[k][0].about) + ' · ' + x('old') + '</div>' + msgs(ks[k]); }).join('') + '</section>';
   h += '<footer>' + (DATA.expires_at ? x('until', { d: w.d(C.iso(new Date(DATA.expires_at))) }) + ' ' : '') + x('live') + '<br>' + x('seen') + ' ' + x('by') + '.</footer>';
-  var open = Array.prototype.map.call(document.querySelectorAll('details'), function (e) { return e.open; }); $('#app').innerHTML = h;
+  var open = Array.prototype.map.call(document.querySelectorAll('details'), function (e) { return e.open; }); var fo = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.t : ''; $('#app').innerHTML = h;
+  if (fo) focusT(fo);
   Array.prototype.forEach.call(document.querySelectorAll('details'), function (e, i) { if (open[i]) e.open = true; });
 }
+function focusT(k) { var e = document.querySelector('textarea[data-t="' + k + '"]'); if (e) { e.focus(); e.selectionStart = e.selectionEnd = e.value.length; } }
 async function getFile(o) { var r = await fetch(DATA.files[o.id]); if (!r.ok) throw new Error('file ' + r.status); return r.blob(); }
 async function make(k) {
   if (busy) return; busy = true; var st = $('#st'), bs = document.querySelectorAll('.dl button'); function lock(v) { Array.prototype.forEach.call(document.querySelectorAll('.dl button'), function (b) { b.disabled = v; }); }
@@ -175,11 +216,14 @@ async function make(k) {
 }
 document.addEventListener('click', function (e) {
   var b = e.target.closest ? e.target.closest('button') : null;
+  if (b && b.dataset.q) { e.preventDefault(); OPEN[b.dataset.q] = !OPEN[b.dataset.q]; render(); if (OPEN[b.dataset.q]) focusT(b.dataset.q); return; }
+  if (b && b.dataset.s) { send(b.dataset.s); return; }
   if (b && b.dataset.k) make(b.dataset.k);
   if (b && b.dataset.l && !busy) { LANG = b.dataset.l; try { localStorage.setItem('ag_r_lang', LANG); } catch (e2) { /* ignore */ } render(); }
 });
+document.addEventListener('input', function (e) { var k = e.target.dataset && e.target.dataset.t; if (k) DRAFT[k] = e.target.value; });
 window.addEventListener('hashchange', function () { location.reload(); });
-document.addEventListener('visibilitychange', function () { if (!document.hidden && DATA && !busy && Date.now() - at > 40 * 60000) load(false); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden && DATA && !busy && Date.now() - at > 40 * 60000) load(false); else if (!document.hidden && DATA && !busy && !SENDING && Date.now() - notesAt > 30000) freshNotes(); });
 load(true);
 })();
 </script>
