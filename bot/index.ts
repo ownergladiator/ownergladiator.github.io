@@ -11,12 +11,16 @@ import { detMenu, detAct } from './det.js';
 import { iceCard, isIceChat } from './ice.js';
 import { tick, clean } from './cron.js';
 import { asks, askOf, answer, attach, askAct } from './ask.js';
+import { mine, quick, fromReceipt, spendAct, spendFix, moneyView, syncMoney } from './money.js';
 
 const userOf = (r) => ({ uid: r.user_id, tg: r.tg_id, chat: r.tg_id, tz: r.tz || 'America/Los_Angeles', name: r.name, settings: r.settings || {}, state: r.state || {} });
-const KB = { reply_markup: { keyboard: [[{ text: '📊 Неделя' }, { text: '📦 Грузы' }], [{ text: '⏱ Приехал / Уехал' }, { text: '⚙️ Настройки' }]], resize_keyboard: true, is_persistent: true, input_field_placeholder: 'Файл, вопрос или трата' } };
+const KB = { reply_markup: { keyboard: [[{ text: '💵 Деньги' }, { text: '📊 Неделя' }, { text: '📦 Грузы' }], [{ text: '⏱ Приехал / Уехал' }, { text: '⚙️ Настройки' }]], resize_keyboard: true, is_persistent: true, input_field_placeholder: 'Например: еда 25' } };
 const HELLO = (n) => `Привет${n ? ', ' + esc(n) : ''}! Я Gladiator, помощник по твоим приложениям.
 
-<b>Просто кидай сюда:</b>
+<b>Личная трата</b>
+Просто напиши «еда 25» или «кофе 6, такси 20». Запишу сразу и скажу, сколько осталось. Фото чека тоже подойдёт.
+
+<b>Ещё кидай сюда:</b>
 • rate con (PDF, фото, текст): внесу груз в неделю
 • стейтмент: внесу в Accounting и сверю с грузами
 • счёт за ремонт, чек за топливо или покупку
@@ -25,10 +29,10 @@ const HELLO = (n) => `Привет${n ? ', ' + esc(n) : ''}! Я Gladiator, по�
 • отметку ICE из канала: поставлю на карту
 
 <b>Или пиши словами:</b>
-«сколько чистыми за рейс?», «кофе 6 баксов», «дай POD по последнему грузу», «трак в Reno, NV», «поменял масло вчера»
+«сколько чистыми за рейс?», «сколько я потратил на еду?», «дай POD по последнему грузу», «трак в Reno, NV», «поменял масло вчера»
 
-Перед записью всегда покажу карточку, а запись можно отменить.`;
-const SET = [['auto', 'Вносить понятные грузы сразу, без кнопки', false], ['appt', 'Погрузки и выгрузки', true], ['det', 'Detention', true], ['pti', 'PTI утром', true], ['frost', 'Мороз по маршруту', true], ['ice', 'Отметки ICE на маршруте', true], ['maint', 'Масло и колодки', true], ['week', 'Итог недели', true], ['stmt', 'Нет стейтмента', true], ['ask', 'Вопросы бухгалтера', true]];
+Любую запись можно отменить кнопкой.`;
+const SET = [['auto', 'Вносить понятные грузы сразу, без кнопки', false], ['appt', 'Погрузки и выгрузки', true], ['det', 'Detention', true], ['pti', 'PTI утром', true], ['frost', 'Мороз по маршруту', true], ['ice', 'Отметки ICE на маршруте', true], ['maint', 'Масло и колодки', true], ['week', 'Итог недели', true], ['stmt', 'Нет стейтмента', true], ['ask', 'Вопросы бухгалтера', true], ['money', 'Вечером спросить про траты', false]];
 const setView = (u) => ({ text: '⚙️ <b>Настройки</b>\nНажми, чтобы включить или выключить.', kb: SET.map(([k, n, d]) => [B(`${(u.settings[k] ?? d) ? '✅' : '⬜️'} ${n}`, 'S:t:' + k)]) });
 
 async function week(u) {
@@ -51,6 +55,7 @@ async function take(u, files, text, src, quiet) {
   if (quiet && !['load', 'offer', 'paper'].includes(r.kind)) return null; if (quiet && r.kind === 'paper' && !['bol', 'pod'].includes(r.paper.kind)) return null;
   if (r.kind === 'load') return newCard(u, 'load', { o: r.o, src }, file); if (r.kind === 'offer') return newCard(u, 'offer', { o: r.o, src }, file);
   if (r.kind === 'statement') return newCard(u, 'statement', { st: r.st, src }, file); if (r.kind === 'invoice') return newCard(u, 'invoice', { inv: r.inv, src }, file);
+  if (r.kind === 'expense' && r.e.personal && r.e.amount > 0 && !(r.un || []).includes('total') && !quiet && await mine(u)) return fromReceipt(u, r.e, { file, src });
   if (r.kind === 'fuel') return newCard(u, 'fuel', { fuel: r.fuel, un: r.un, src }, file); if (r.kind === 'expense') return newCard(u, 'expense', { e: r.e, un: r.un, src }, file);
   const p = r.paper, ls = await paperLoads(u, p); if (r.kind === 'other') { if (text) return chat(u, text, src); if (!files.length) return null; p.kind = 'other'; }
   return newCard(u, 'paper', { p, ls: ls.map(({ sc, ...y }) => y), pick: ls[0] && (ls[0].sc >= 40 || ls.length === 1) ? 0 : null, src }, file);
@@ -72,7 +77,9 @@ async function voice(u, m) {
 async function onText(u, m) {
   const t = (m.text || '').trim(), src = whoFrom(m); if (!t) return;
   if (/^\/start/.test(t)) return say(u.chat, HELLO(u.name), KB); if (/^\/help/.test(t) || t === '❓ Помощь') return say(u.chat, HELLO(''), KB);
-  if (/^\/week/.test(t) || t === '📊 Неделя') return week(u); if (/^\/loads/.test(t) || t === '📦 Грузы') return loads(u); if (/^\/detention/.test(t) || t === '⏱ Приехал / Уехал') return detMenu(u);
+  if (/^\/week/.test(t) || t === '📊 Неделя') return week(u); if (/^\/loads/.test(t) || t === '📦 Грузы') return loads(u);
+  if (/^\/money/.test(t) || t === '💵 Деньги') { if (!(await mine(u))) return say(u.chat, 'MoneyGladiator подключён только у владельца.'); typing(u.chat); const v = await moneyView(u); return say(u.chat, v.text, v.extra); }
+  if (/^\/detention/.test(t) || t === '⏱ Приехал / Уехал') return detMenu(u);
   if (/^\/settings/.test(t) || t === '⚙️ Настройки') { const v = setView(u); return say(u.chat, v.text, { reply_markup: { inline_keyboard: v.kb } }); }
   if (!src) { const c = await askOf(u, m); if (c) return answer(u, c, t); }
   /* a correction: an answer to a card, or the next message after "fix it" */
@@ -80,6 +87,8 @@ async function onText(u, m) {
     const rep = m.reply_to_message?.message_id, aw = u.state.await; let c = null; if (aw?.sv && Date.now() - aw.at < 9e5) { await setState(u, { await: null }); return chat(u, `Поменял ${SERV[aw.sv].n}: ${t}`); }
     if (aw?.card && Date.now() - aw.at < 15 * 6e4) c = await one('tg_cards', { id: aw.card, status: 'open' }); if (!c && rep) c = await one('tg_cards', { tg_id: u.tg, msg_id: rep, status: 'open' }); if (aw) await setState(u, { await: null }); if (c) { typing(u.chat); if (await fixCard(u, c, t)) return; }
   }
+  /* "еда 25": a purchase is written at once, without AI; a number right after the bot's own question is an answer to it */
+  if (!src) { if (await spendFix(u, m, t)) return; if (/\d/.test(t)) { const l = (await sel('tg_chat', { tg_id: u.tg, order: 'id.desc', limit: 1 }))[0], asked = l?.role === 'assistant' && /\?\s*$/.test(l.content) && Date.now() - new Date(l.at) < 6e5; if (await quick(u, t, asked)) return; } }
   if (src && isIceChat(m)) { if (await iceCard(u, m)) return; return say(u.chat, 'Не нашёл в этом сообщении места. Добавь адрес или город и штат.'); }
   if (src && loadish(t)) { typing(u.chat); return take(u, [], t, src); }
   return chat(u, t, src);
@@ -99,7 +108,7 @@ async function onGroup(m) {
 }
 async function onCallback(q) {
   const r = await one('tg_links', { tg_id: q.from.id }); const pop = (t, a) => tg('answerCallbackQuery', { callback_query_id: q.id, text: t || undefined, show_alert: !!a }).catch(() => {}); if (!r || q.message?.chat?.id !== r.tg_id) return pop(''); const u = userOf(r), data = String(q.data || '');
-  if (data.startsWith('D:')) return detAct(u, data, q.message.message_id, pop); if (data.startsWith('A:')) return askAct(u, data, q.message.message_id, pop);
+  if (data.startsWith('D:')) return detAct(u, data, q.message.message_id, pop); if (data.startsWith('A:')) return askAct(u, data, q.message.message_id, pop); if (data.startsWith('M:')) return spendAct(u, data, q.message.message_id, pop);
   if (data.startsWith('S:')) {
     const [, a, k] = data.split(':'); if (a === 't') { const s = SET.find((x) => x[0] === k); if (!s) return pop(''); await setSettings(u, { [k]: !(u.settings[k] ?? s[2]) }); await pop(''); const v = setView(u); return editMsg(u.chat, q.message.message_id, v.text, v.kb); }
     if (!SERV[k]) return pop(''); const sv = { ...(u.settings.service || {}) }, td = today(u); await pop(''); if (a === 'done') { sv[k] = { ...(sv[k] || {}), date: td, snooze: '' }; await setSettings(u, { service: sv }); return editMsg(u.chat, q.message.message_id, `✅ Записал: ${SERV[k].n}, ${dm(td)}. Есть чек? Пришли, внесу в Accounting.`, []); }
@@ -127,8 +136,8 @@ async function update(x) {
 /* ---------- set-up: webhook, commands, description ---------- */
 async function setup(url) {
   const out = {}; out.me = await tg('getMe'); out.hook = await tg('setWebhook', { url, secret_token: await cfg('webhook_secret'), allowed_updates: ['message', 'callback_query', 'my_chat_member'], max_connections: 10, drop_pending_updates: false });
-  await tg('setMyCommands', { commands: [['week', 'Текущая неделя'], ['loads', 'Грузы недели'], ['detention', 'Приехал / уехал'], ['settings', 'Напоминания и настройки'], ['help', 'Что я умею']].map(([command, description]) => ({ command, description })) });
-  await tg('setMyDescription', { description: 'Помощник по приложениям Gladiator: грузы из rate con, стейтменты, счета, топливо, BOL и POD, detention и напоминания. Личный бот, отвечает только владельцу.' }); await tg('setMyShortDescription', { short_description: 'Личный помощник по приложениям Gladiator' });
+  await tg('setMyCommands', { commands: [['money', 'Сколько можно тратить'], ['week', 'Текущая неделя'], ['loads', 'Грузы недели'], ['detention', 'Приехал / уехал'], ['settings', 'Напоминания и настройки'], ['help', 'Что я умею']].map(([command, description]) => ({ command, description })) });
+  await tg('setMyDescription', { description: 'Помощник по приложениям Gladiator: грузы из rate con, стейтменты, счета, топливо, BOL и POD, detention и напоминания. Личные траты: просто напиши «еда 25». Отвечает только владельцу.' }); await tg('setMyShortDescription', { short_description: 'Личный помощник по приложениям Gladiator' });
   try { const p = await fetch('https://ownergladiator.github.io/bot/avatar.jpg'); if (p.ok) { const fd = new FormData(); fd.append('photo', JSON.stringify({ type: 'static', photo: 'attach://f' })); fd.append('f', new Blob([await p.arrayBuffer()], { type: 'image/jpeg' }), 'f.jpg'); out.photo = await tgForm('setMyProfilePhoto', fd); } } catch (e) { out.photo = e.message; } out.info = await tg('getWebhookInfo'); return out;
 }
 /* does the way of a file from Telegram work: his own profile picture is downloaded and thrown away */
@@ -142,6 +151,8 @@ Deno.serve(async (req) => {
     if (cron && eq(cron, await cfg('cron_secret'))) { const b = await req.json().catch(() => ({})), dry = req.headers.get('x-dry') || ''; if (b.op === 'setup') return J(200, await setup(env('SUPABASE_URL') + '/functions/v1/tgbot')); if (b.op === 'check') return J(200, await check());
       /* the accountant has just asked something: bring it now, not at the next tick */
       if (b.op === 'ask') { const L = /^[0-9a-f-]{36}$/.test(b.user || '') ? await sel('tg_links', { user_id: b.user }) : [], go = als.run({ dry }, async () => { let n = 0; for (const r of L) n += await asks(userOf(r)).catch((e) => { console.error('ask', e?.message); return 0; }); return n; }); if (dry) return J(200, { ok: true, sent: await go }); EdgeRuntime.waitUntil(go); return J(200, { ok: true }); }
+      /* something has changed in Accounting or in the trips: MoneyGladiator gets it right away */
+      if (b.op === 'money') { const go = als.run({ dry }, async () => { const o = []; for (const r of await sel('tg_links', {})) o.push(await syncMoney(userOf(r)).catch((e) => { console.error('money sync', e?.message); return { error: e?.message }; })); return o; }); if (dry || b.wait) return J(200, { ok: true, out: await go }); EdgeRuntime.waitUntil(go); return J(200, { ok: true }); }
       const job = als.run({ dry }, async () => { for (const r of await sel('tg_links', {})) await tick(userOf(r)).catch((e) => console.error('tick', e?.message)); await clean(); }); if (dry) { await job; return J(200, { ok: true }); } EdgeRuntime.waitUntil(job); return J(200, { ok: true }); }
   } catch (e) { console.error('serve', e?.message); return J(500, { error: 'failed', why: cron ? e?.message : undefined }); }
   return J(401, { error: 'no' });

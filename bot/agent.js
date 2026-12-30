@@ -6,6 +6,7 @@ import { newCard, today, KINDN, SERV, setSettings, iceNear } from './cards.js';
 import { CATS, toLoad, toFuel, nice, cleanStr, cleanDay, cleanNum } from './docs.js';
 import { detMenu } from './det.js';
 import { iceCard } from './ice.js';
+import { mine, fromReceipt, moneyFacts } from './money.js';
 const S = { type: 'string' }, N = { type: 'number' }, D = { type: 'string', description: 'YYYY-MM-DD' };
 const T = (name, description, properties = {}, required = []) => ({ name, description, input_schema: { type: 'object', additionalProperties: false, properties, required } });
 const LOADP = { broker: S, load_number: S, rate_total: { ...N, description: 'Total pay, USD.' }, rate_per_mile: N, weight_lbs: N, commodity: S, from_city: S, from_state: { ...S, description: 'Two-letter code' }, to_city: S, to_state: S, pickup_date: D, pickup_time: { ...S, description: 'HH:MM' }, delivery_date: D, delivery_time: { ...S, description: 'HH:MM' }, detention_free_hours: N, detention_per_hour: N };
@@ -17,7 +18,8 @@ const TOOLS = [
   T('evaluate_offer', 'Shows a card with a verdict on a load he is offered or thinks about.', LOADP),
   T('add_load', 'Shows a card to add an agreed load to the current week. Only when he says that he took the load, or the text is a rate confirmation.', LOADP),
   T('add_fuel', 'Shows a card to add fuel purchases.', { stops: { type: 'array', items: { type: 'object', properties: { date: D, city: S, state: S, diesel_gallons: N, diesel_cost: N, def_gallons: N, def_cost: N } } } }, ['stops']),
-  T('add_expense', 'Shows a card to record one purchase. personal: food, home, fun, clothes; otherwise it is a work expense for the truck.', { title: { ...S, description: 'Short, in Russian.' }, amount: N, date: D, category: { type: 'string', enum: Object.keys(CATS) }, personal: { type: 'boolean' } }, ['title', 'amount', 'personal']),
+  T('money', 'His personal money from MoneyGladiator: how much he can spend until the next pay, bills to pay, what he spent personally by category or on something. For questions about personal money, food, home.', { from: D, to: D, query: { ...S, description: 'Words in the notes or category, separated by |' } }),
+  T('add_expense', 'Records one purchase. personal (food, home, fun, clothes) is written at once, he sees it with an undo button; a work expense for the truck is shown as a card.', { title: { ...S, description: 'Short, in Russian.' }, amount: N, date: D, category: { type: 'string', enum: Object.keys(CATS) }, personal: { type: 'boolean' } }, ['title', 'amount', 'personal']),
   T('add_bonus', 'Shows a card to add extra income (bonus, layover, detention, TONU) to the current week.', { name: S, amount: N }, ['name', 'amount']),
   T('set_truck_place', 'He tells where the truck stands now. Shows a card to make it the start of the week for empty miles.', { place: { ...S, description: 'City, ST' } }, ['place']),
   T('detention', 'Shows the timer of the current pickup or delivery with the buttons Arrived / Left. When he says he arrived, is waiting, or left.', {}),
@@ -31,7 +33,7 @@ const SYS = (u, d, extra) => `Ты Gladiator, телеграм-бот водит
 Сегодня ${today(u)}. Текущая неделя: ${weekName(d)}${d.tripName ? ', рейс «' + d.tripName + '»' : ''}. ${extra}
 Правила:
 - Цифры бери только из инструментов, сам не складывай и не придумывай. Нет данных, так и скажи.
-- Записать что-то можно только карточкой: инструмент покажет её, а он нажмёт кнопку. Никогда не говори, что уже записал. После карточки ответь пусто или одной короткой фразой.
+- Записать что-то можно только карточкой: инструмент покажет её, а он нажмёт кнопку. Исключение: личная трата записывается сразу, сообщение о ней он уже видит, повторять не надо. Несколько трат в одном сообщении: вызови add_expense для каждой. Никогда не говори, что уже записал. После карточки ответь пусто или одной короткой фразой.
 - Груз на обсуждении или предложение диспетчера без подтверждения: evaluate_offer. Груз взят или это rate con: add_load.
 - Не хватает важного (сумма, города): спроси одним вопросом.
 - Отвечай коротко, по-русски, живым языком. Простой текст без таблиц и заголовков, важное можно выделить **так**. Не смешивай латиницу и кириллицу в одном слове: пиши «gross» или «валовые». Деньги $1,234, мили mi, температура в °C, даты ДД.ММ.
@@ -61,6 +63,8 @@ async function run(u, name, a, st) {
     const o = toLoad({ ...a, stops: [{ kind: 'pickup', city: a.from_city, state: a.from_state, date: a.pickup_date, time_from: a.pickup_time }, { kind: 'delivery', city: a.to_city, state: a.to_state, date: a.delivery_date, time_from: a.delivery_time }] }, [], td); const c = await newCard(u, name === 'add_load' ? 'load' : 'offer', { o, src: st.src }, null); st.shown = true; return { card_shown: true, verdict: c.data.verdict || undefined };
   }
   if (name === 'add_fuel') { const f = toFuel((a.stops || []).map((x) => ({ ...x, date: x.date || td }))); if (!f.length) return { error: 'Нужна сумма' }; await newCard(u, 'fuel', { fuel: f }); st.shown = true; return { card_shown: true }; }
+  if (name === 'money') return (await mine(u)) ? await moneyFacts(u, a) : { error: 'MoneyGladiator подключён только у владельца' };
+  if (name === 'add_expense' && a.personal && cleanNum(a.amount, 0.01, 2e5) && await mine(u)) { const r = await fromReceipt(u, { title: cleanStr(a.title, 90), amount: cleanNum(a.amount, 0.01, 2e5), date: cleanDay(a.date) || td }, { src: st.src }); st.shown = true; return { saved: true, left: r.left }; }
   if (name === 'add_expense') { await newCard(u, 'expense', { e: { title: cleanStr(a.title, 90), amount: cleanNum(a.amount, 0.01, 2e5), date: cleanDay(a.date) || td, category: a.category || 'other', personal: !!a.personal } }); st.shown = true; return { card_shown: true }; }
   if (name === 'add_bonus') { await newCard(u, 'bonus', { name: cleanStr(a.name, 80) || 'Бонус', amount: cleanNum(a.amount, 0.01, 1e5) }); st.shown = true; return { card_shown: true }; }
   if (name === 'set_truck_place') { const g = await place(a.place); if (!g || g.approx) return { error: 'Не нашёл такой город, уточни штат' }; await newCard(u, 'start', { g }); st.shown = true; return { card_shown: true }; }

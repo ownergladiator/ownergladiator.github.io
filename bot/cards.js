@@ -3,6 +3,7 @@ import { sel, one, ins, upd, del, say, editMsg, tg, esc, putFile, rmFile, newPat
 import { H, num, isISO, addDaysISO, daysBetween, usd, n0, dm, pl, getDraft, saveDraft, getWeeks, allWeeks, calcWeek, real, routeTxt, weekName, weekFit, findByNo, inArchive, deadheadFor, putLoad, undoLoad, fuelDup, fuelRow, sortFuel, evaluate, wEnd, localDT } from './week.js';
 import { place, miles, road, frost, toLine, nameOf, sample, tzOf, wall } from './geo.js';
 import { loadFile } from './files.js';
+import { mine, fromReceipt, spendUndo } from './money.js';
 import { CATS, AG, cleanStr, cleanDay, cleanTime, cleanNum, nice } from './docs.js';
 
 const B = (text, act) => ({ text, callback_data: act });
@@ -102,10 +103,6 @@ async function render(u, c) {
     const e = x.e, L = [`🧾 <b>${esc(e.title)}</b>`, `${dm(e.date)} · <b>${usd(e.amount, 2)}</b>`]; if (!e.amount) L.push('⚠️ Сумму не нашёл'); else if (x.un?.includes('total')) L.push('⚠️ Проверь сумму');
     L.push('Куда записать?'); const w = B(`🚛 Рабочее: ${CATS[e.category] || 'другое'}`, 'ok:' + id), p = B('🏠 Личное: MoneyGladiator', 'mon:' + id); return { text: src + L.join('\n'), kb: [...(e.personal ? [[p], [w]] : [[w], [p]]), tail()] };
   }
-  if (c.kind === 'money') {
-    const e = x.e, m = x.m || {}, acc = (m.accounts || []).find((a) => a.id === x.acc), L = [`🏠 <b>${e.income ? 'Доход' : 'Личная трата'}: ${usd(e.amount, 2)}</b>`, `${esc(e.title)} · ${dm(e.date)}`, `Категория: ${esc(x.cat || 'Другое')}`, `Счёт: ${esc(acc?.name || 'не выбран')}`];
-    return { text: src + L.join('\n'), kb: [[B('✅ Записать', 'ok:' + id)], [B('📂 Категория', 'cat:' + id), B('💳 Счёт', 'acc:' + id)], tail()] };
-  }
   if (c.kind === 'paper') {
     const p = x.p, { d } = await getDraft(u.uid), ls = x.ls || []; const L = [`📎 <b>${KINDN[p.kind]}</b>${p.no ? ' · № ' + esc(p.no) : ''}`, [p.from, p.to].filter(Boolean).map(esc).join(' → '), p.weight ? n0(p.weight) + ' lb' : '', p.note ? '⚠️ ' + esc(p.note) : '', x.pick != null && ls[x.pick] ? `К грузу: <b>${esc(ls[x.pick].label)}</b>` : 'К какому грузу прикрепить?'];
     const kb = x.pick != null && ls[x.pick] ? [[B('✅ В архив', 'ok:' + id)], [B('Другой груз', 'pp:' + id), B(p.kind === 'pod' ? '→ Это BOL' : '→ Это POD', 'pk:' + id)]] : [...ls.map((l, i) => [B(l.label.slice(0, 60), `p${i}:` + id)]), [B('Без груза', 'p99:' + id)]]; kb.push([B('✖️ Отмена', 'no:' + id)]); return { text: src + L.filter(Boolean).join('\n'), kb };
@@ -131,9 +128,9 @@ export async function act(u, c, a, cbId) {
   if (a === 'back') { await pop(''); return redraw(u, c); }
   if (a === 'take') { c.kind = 'load'; await save(c); await pop('Отлично'); const v = await loadView(u, x); if (!v.simple) return redraw(u, c); a = 'ok'; cbId = null; }
   if (a === 'veh') { x.inv.vehKind = x.inv.vehKind === 'trailer' ? 'truck' : 'trailer'; await save(c); await pop(''); return redraw(u, c); }
-  if (a === 'mon') { await pop(''); c.kind = 'money'; await prepMoney(u, x); await save(c); return redraw(u, c); }
-  if (a === 'cat' || a === 'acc') { await pop(''); const L = a === 'cat' ? x.m.cats : x.m.accounts.map((y) => y.name); const kb = []; L.slice(0, 40).forEach((n, i) => { const b = B(n.slice(0, 28), `${a === 'cat' ? 'k' : 'n'}${i}:` + c.id); if (i % 2) kb[kb.length - 1].push(b); else kb.push([b]); }); return editMsg(u.chat, c.msg_id, a === 'cat' ? '📂 Категория' : '💳 Счёт', [...kb, [B('← Назад', 'back:' + c.id)]]); }
-  let m; if ((m = a.match(/^([kn])(\d+)$/)) && c.kind === 'money') { if (m[1] === 'k') x.cat = x.m.cats[+m[2]]; else x.acc = x.m.accounts[+m[2]]?.id; await save(c); await pop(''); return redraw(u, c); }
+  /* a personal purchase is written at once; the same message then shows how much is left */
+  if (a === 'mon') { if (!(await mine(u))) return pop('MoneyGladiator подключён только у владельца', true); const lock = await upd('tg_cards', { id: c.id, status: 'eq.open' }, { status: 'busy' }); if (!lock.length) return pop('Уже записываю…'); await pop('Записываю…'); try { await fromReceipt(u, x.e, { msg: c.msg_id, file: c.file, src: x.src }); await upd('tg_cards', { id: c.id }, { status: 'cancel' }); } catch (e) { console.error('mon', e?.message); await upd('tg_cards', { id: c.id }, { status: 'open' }); await say(u.chat, '⚠️ Не получилось записать. Попробуй ещё раз через минуту.'); } return; }
+  let m;
   if (c.kind === 'paper' && (m = a.match(/^p(\d+)$/))) { x.pick = +m[1]; if (x.pick === 99) { x.ls = [...(x.ls || [])]; x.none = true; a = 'ok'; } else { x.none = false; await save(c); await pop(''); return redraw(u, c); } }
   if (c.kind === 'paper' && a === 'pp') { x.pick = null; await save(c); await pop(''); return redraw(u, c); }
   if (c.kind === 'paper' && a === 'pk') { x.p.kind = x.p.kind === 'pod' ? 'bol' : 'pod'; await save(c); await pop(''); return redraw(u, c); }
@@ -176,7 +173,6 @@ async function write(u, c, a) {
   if (c.kind === 'bonus') { const row = { name: x.name, type: 'fixed', val: x.amount, ref: x.ref || 'tg-' + id.slice(0, 8) }; await saveDraft(u.uid, (d) => { d.incomes = d.incomes.filter((i) => i.ref !== row.ref); d.incomes.push(row); if (x.det) { const l = d.loads.find((q) => q.pickup === x.det.pickup && q.fromText === x.det.from && q.toText === x.det.to); if (l?.det?.[x.det.k]) l.det[x.det.k].ref = row.ref; } return true; }); return finish(u, c, `✅ В бонусах недели: ${esc(x.name)}, ${usd(x.amount, 2)}`, { t: 'bonus', ref: row.ref }); }
   if (c.kind === 'start') { const was = await saveDraft(u.uid, async (d) => { const w = { startText: d.startText || '', startGeo: d.startGeo || null }; d.startText = x.g.label; d.startGeo = x.g; const f = real(d)[0]; if (f && f.l.fromGeo && d.milesMode === 'split') { w.dh = num(f.l.deadhead); w.k = f.l.pickup + f.l.fromText; const m = await miles(x.g, f.l.fromGeo); if (m) f.l.deadhead = m.mi; } return w; }); return finish(u, c, `✅ Старт недели: <b>${esc(x.g.label)}</b>`, { t: 'start', was }); }
   if (c.kind === 'ice') { const ids = []; let dup = 0; for (const m of x.marks) { try { ids.push((await ins('ice_marks', { user_id: u.uid, ...m })).id); } catch (e) { if (e.code === '23505') dup++; else throw e; } } return finish(u, c, ids.length ? `✅ На карте: ${esc(x.marks.map((m) => m.title).join('; ').slice(0, 300))}` : dup ? '☑️ Эта отметка уже на карте' : '⚠️ Не получилось', ids.length ? { t: 'ice', ids } : null); }
-  if (c.kind === 'money') { const r = await money('add', { row: { date: x.e.date, kind: x.e.income ? 'income' : 'expense', category: x.cat || x.e.title, amount: x.e.amount, account_id: x.acc || null, note: x.e.title } }); const acc = x.m.accounts.find((y) => y.id === x.acc); return finish(u, c, `✅ <b>Записал в MoneyGladiator</b>\n${esc(x.e.title)}: ${usd(x.e.amount, 2)} · ${esc(x.cat || '')}${acc ? ' · ' + esc(acc.name) : ''}`, { t: 'money', id: r.id }); }
   if (c.kind === 'paper') { const l = x.none ? null : x.ls[x.pick], r = await archivePaper(u, c.file, { kind: x.p.kind, no: l?.no || x.p.no || '', label: l?.label || [x.p.from, x.p.to].filter(Boolean).join(' → '), day: l?.day || x.p.date || today(u), note: x.p.note || '' }); return finish(u, c, `✅ <b>${KINDN[x.p.kind]} в архиве</b>${l ? '\n' + esc(l.label) : ''}\nЧтобы достать: «дай ${KINDN[x.p.kind]} ${l?.no || (l?.label || '').split(' → ').pop() || ''}»`, { t: 'paper', ids: r }); }
 }
 async function undoCard(u, c) {
@@ -187,7 +183,7 @@ async function undoCard(u, c) {
   else if (n.t === 'bonus') await saveDraft(u.uid, (d) => { d.incomes = d.incomes.filter((i) => i.ref !== n.ref); return true; });
   else if (n.t === 'start') await saveDraft(u.uid, (d) => { d.startText = n.was.startText; d.startGeo = n.was.startGeo; const f = real(d)[0]; if (n.was.k && f && f.l.pickup + f.l.fromText === n.was.k) f.l.deadhead = n.was.dh; return true; });
   else if (n.t === 'ice') for (const i of n.ids) await del('ice_marks', { id: i, user_id: u.uid });
-  else if (n.t === 'money') await money('del', { id: n.id });
+  else if (n.t === 'money') await spendUndo(u, n);
   else if (n.t === 'paper') await dropPapers(u, n.ids);
   if (!ok) return say(u.chat, '⚠️ Не нашёл эту запись в неделе: похоже, её уже изменили или убрали в приложении.');
   await upd('tg_cards', { id: c.id }, { status: 'undone' }); return editMsg(u.chat, c.msg_id, '↩️ Отменено, всё как было' + (c.data.o ? ': ' + esc(routeOf(c.data.o)) : ''), []);
@@ -231,20 +227,11 @@ export async function paperLoads(u, p) {
 }
 export { KINDN };
 
-/* ---------- WeightGladiator, MoneyGladiator, service, state ---------- */
+/* ---------- WeightGladiator, service, state ---------- */
 async function toWeight(u, c) {
   const o = c.data.o, st = await one('wg_state', { user_id: u.uid, select: 'rig' }), deck = num(st?.rig?.trailer?.deck) || 480, it = []; let k = 0, pos = 12; const total = o.pieces.reduce((a, p) => a + p.q, 0);
   for (const p of o.pieces) for (let i = 0; i < p.q && k < 40; i++) { const len = Math.min(p.len, deck), w = p.w || Math.round(num(o.weight) / total) || 0, uu = Math.max(0, Math.min(pos, deck - len)); it.push({ c: k % 8, n: p.q > 1 ? `${p.n} ${i + 1}` : p.n, u: uu, v: Math.max(0, Math.round((102 - p.wid) / 2)), w, cg: 50, id: 'tg' + k, len, wid: p.wid, hgt: p.hgt || 48 }); pos += len + 2; k++; }
   await ins('wg_loads', { user_id: u.uid, name: `${o.loadNo ? '№' + o.loadNo + ' ' : ''}${routeOf(o)}`.slice(0, 80), items: it }); return say(u.chat, `⚖️ Груз сохранён в WeightGladiator: ${pl(k, 'место', 'места', 'мест')}. Открой его в сохранённых и подвинь по палубе.\nhttps://ownergladiator.github.io/weight/`);
-}
-export async function money(op, body = {}) {
-  if (ctx().dry && op !== 'meta') return { id: 'dry' };
-  const r = await fetch((await cfg('money_url')) || 'https://uakuquntjcnvqcnxsdtr.supabase.co/functions/v1/tgmoney', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-bot-secret': await cfg('money_secret') }, body: JSON.stringify({ op, ...body }) }); const j = await r.json().catch(() => null); if (!r.ok || !j) throw new Error('money ' + r.status); return j;
-}
-export async function prepMoney(u, x) {
-  const m = await money('meta', { date: x.e.date }); x.m = { accounts: m.accounts, cats: (x.e.income ? m.income : m.cats).length ? (x.e.income ? m.income : m.cats) : ['Другое'] }; x.acc = (x.e.income ? m.last?.income : m.last?.expense) || m.last?.any || m.accounts[0]?.id; const want = String(x.e.moneyCat || '').toLowerCase(); x.cat = x.m.cats.find((c) => c.toLowerCase() === want) || null;
-  if (!x.cat) { try { await aiTake(u.uid, 'tgchat', 200); const j = await claude({ model: M_READ, max_tokens: 1200, tools: [{ name: 'pick', description: 'Pick the budget category that fits the purchase best.', input_schema: { type: 'object', required: ['category'], properties: { category: { type: 'string', enum: x.m.cats } } } }], tool_choice: { type: 'tool', name: 'pick' }, messages: [{ role: 'user', content: `Purchase: ${x.e.title}, $${x.e.amount}. ${u.settings.moneyHint || ''}` }] }); x.cat = j.content.find((y) => y.type === 'tool_use')?.input?.category; } catch { /* the default below */ } }
-  if (!x.m.cats.includes(x.cat)) x.cat = x.m.cats.includes('Другое') ? 'Другое' : x.m.cats[0];
 }
 /* an oil change or brake pads in an invoice moves the service counter */
 export const SERV = { oil: { n: 'масло', re: /oil\s*(change|filter)|масл/i, every: 10000 }, pads: { n: 'тормозные колодки', re: /brake\s*pad|колодк/i, every: 40000 } };
@@ -259,7 +246,7 @@ const FX = {
   expense: { title: S1, amount: N1, date: { ...S1, description: 'YYYY-MM-DD' }, category: { type: ['string', 'null'], enum: [...Object.keys(CATS), null], description: JSON.stringify(CATS) } },
   statement: { date: S1, gross: N1, deductions: N1, net: N1, ref: S1 }, invoice: { shop: S1, date: S1, total: N1, labor: N1, parts: N1, tax: N1, summary: S1, paid: { type: ['boolean', 'null'] }, vehicle: { type: ['string', 'null'], enum: ['truck', 'trailer', null] }, category: { type: ['string', 'null'], enum: ['maint', 'parts', 'tires', 'equip', null] } },
   fuel: { stops: { type: ['array', 'null'], description: 'The full corrected list.', items: { type: 'object', properties: { date: S1, loc: { ...S1, description: 'City, ST' }, dieselGal: N1, dieselCost: N1, defGal: N1, defCost: N1, code: S1 } } } }, bonus: { name: S1, amount: N1 },
-}; FX.offer = FX.load; FX.money = { title: S1, amount: N1, date: S1 };
+}; FX.offer = FX.load;
 export async function fixCard(u, c, text) {
   const F = FX[c.kind]; if (!F || c.status !== 'open') return false; const x = c.data, cur = x.o ? { ...x.o, pickup_time: x.o.ap?.pu?.slice(11) || null, delivery_time: x.o.ap?.de?.slice(11) || null, pieces: undefined, stops: undefined, un: undefined } : x.e || (x.st ? { date: x.st.date, gross: x.st.gross, deductions: x.st.deductions, net: x.st.net, ref: x.st.ref } : null) || (x.inv ? { shop: x.inv.shop, date: x.inv.date, total: x.inv.total, labor: x.inv.labor, parts: x.inv.parts, tax: x.inv.tax, summary: x.inv.summary, paid: x.inv.paid, vehicle: x.inv.vehKind, category: x.inv.category } : null) || (x.fuel ? { stops: x.fuel } : { name: x.name, amount: x.amount });
   await aiTake(u.uid, 'tgchat', 200);

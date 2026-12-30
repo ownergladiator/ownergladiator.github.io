@@ -1,0 +1,291 @@
+/* MoneyGladiator 2 - all the money logic, no screen code. The page and the Telegram bot count with this same file.
+   Idea: money comes in payouts (statements). Every payout is divided: a part of each bill, a reserve for the truck, the rest is free to spend.
+   cash   = everything that came in minus everything that went out since the start day
+   free   = cash - what is already put aside for unpaid bills - the truck reserve
+   Dates are "yyyy-mm-dd" strings. */
+(function (G) {
+'use strict';
+function num(v) { v = +v; return isFinite(v) ? v : 0; }
+function r2(v) { return Math.round(num(v) * 100) / 100; }
+function norm(s) { return String(s == null ? '' : s).trim().toLowerCase().replace(/ё/g, 'е'); }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function parse(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2], 12, 0, 0); }
+function today() { return iso(new Date()); }
+function isISO(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s == null ? '' : s)); }
+function addDays(s, n) { var d = parse(s); d.setDate(d.getDate() + n); return iso(d); }
+function days(a, b) { return Math.round((parse(b) - parse(a)) / 86400000); }
+function monthOf(s) { return String(s).slice(0, 7); }
+function addMonth(m, n) { var y = +m.slice(0, 4), k = +m.slice(5, 7) - 1 + n; y += Math.floor(k / 12); k = ((k % 12) + 12) % 12; return y + '-' + pad(k + 1); }
+function monthEnd(m) { return m + '-' + pad(new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate()); }
+function dow(s) { return parse(s).getDay(); }
+function max(a, b) { return a > b ? a : b; }
+function min(a, b) { return a < b ? a : b; }
+function byDate(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }
+
+/* ---------- settings ---------- */
+var START = '2027-01-01';
+function startOf(P) { return P && isISO(P.start) ? P.start : START; }
+
+/* ---------- what comes from Accounting ---------- */
+/* the carrier pays on the check date; without it, the next payday after the statement */
+function payDate(d, wd) { if (isISO(d.pay)) return d.pay; var x = addDays(d.date, 1); while (dow(x) !== wd) x = addDays(x, 1); return x; }
+function payday(P, F) {
+  if (P && P.payday != null && P.payday !== '') return +P.payday;
+  var c = {}, best = null; ((F && F.docs) || []).forEach(function (d) { if (d.kind === 'statement' && isISO(d.pay)) { var k = dow(d.pay); c[k] = (c[k] || 0) + 1; if (best == null || c[k] > c[best]) best = k; } });
+  return best == null ? 3 : +best;
+}
+function statements(P, F) {
+  var wd = payday(P, F);
+  return ((F && F.docs) || []).filter(function (d) { return (d.kind === 'statement' || d.kind === 'income') && isISO(d.date) && num(d.amount) > 0; })
+    .map(function (d) { return { key: 'st:' + d.id, date: d.kind === 'income' ? d.date : payDate(d, wd), work: d.date, amount: r2(d.amount), ref: d.ref || d.title || '', kind: d.kind }; }).sort(byDate);
+}
+/* average of the last eight statements */
+function usual(P, F) { var L = statements(P, F).filter(function (x) { return x.kind === 'statement'; }).slice(-8), s = 0; L.forEach(function (x) { s += x.amount; }); return L.length ? r2(s / L.length) : 0; }
+/* own costs of the truck: shop invoices, expenses typed in Accounting, and truck purchases written here that have not got there yet */
+function truckCosts(D, P, F) {
+  var skip = (P && P.skip) || [], seen = {}, out = [];
+  ((F && F.docs) || []).forEach(function (d) {
+    if ((d.kind !== 'invoice' && d.kind !== 'expense') || !isISO(d.date) || !(num(d.amount) > 0)) return;
+    if (d.mg) seen[d.mg] = 1;
+    out.push({ id: 'ag:' + d.id, date: d.date, amount: r2(d.amount), title: d.title || '', cat: d.cat || '', off: skip.indexOf('ag:' + d.id) >= 0, src: 'ag', mg: d.mg || null });
+  });
+  D.spends.forEach(function (s) { if (s.truck && !seen[s.id]) out.push({ id: s.id, date: s.date, amount: r2(s.amount), title: s.note || '', cat: '', off: false, src: 'my', acc: s.acc || null }); });
+  return out.sort(byDate);
+}
+/* what repairs and small things for the truck usually take in a week (payments for the truck itself are not here) */
+function truckWeek(D, P, F, td) {
+  var from = null, s = 0; ((F && F.docs) || []).forEach(function (d) { if (isISO(d.date) && (d.kind === 'invoice' || d.kind === 'expense' || d.kind === 'statement') && (!from || d.date < from)) from = d.date; });
+  if (!from) return 0; from = max(from, addDays(td, -84));
+  truckCosts(D, P, F).forEach(function (c) { if (c.cat !== 'pay' && !c.off && c.date >= from && c.date <= td) s += c.amount; });
+  var w = Math.max(4, days(from, td) / 7); return Math.round(s / w / 5) * 5;
+}
+function truckShare(D, P, F, td) { return P && P.truckRes != null && P.truckRes !== '' ? Math.max(0, num(P.truckRes)) : truckWeek(D, P, F, td); }
+
+/* ---------- paydays ahead ---------- */
+/* a trip brings its first money on the first payday 8 days after the start and the last one 3 days after the end */
+function firstPay(d, wd) { while (dow(d) !== wd) d = addDays(d, 1); return d; }
+function trips(F) { return ((F && F.trips) || []).filter(function (t) { return isISO(t.start); }).map(function (t) { return { id: t.id, name: t.name || '', start: t.start, end: isISO(t.end) ? t.end : addDays(t.start, 32) }; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; }); }
+function expected(D, P, F, from, to) {
+  var wd = payday(P, F), T = trips(F), out = [], real = payouts(D, P, F).map(function (x) { return x.date; }), nx = P && P.next && isISO(P.next.date) ? P.next.date : null;
+  var last = T.length ? firstPay(addDays(T[T.length - 1].end, 3), wd) : null;
+  for (var d = firstPay(from, wd); d <= to; d = addDays(d, 7)) {
+    var ok = !T.length || d >= addDays(last, 14) || T.some(function (t) { return d >= firstPay(addDays(t.start, 8), wd) && d <= firstPay(addDays(t.end, 3), wd); });
+    if (nx && d < nx) ok = false;
+    if (ok) out.push(d);
+  }
+  if (nx && nx >= from && nx <= to && out.indexOf(nx) < 0) { out = out.filter(function (d) { return Math.abs(days(d, nx)) > 3; }); out.push(nx); }
+  return out.filter(function (d) { return !real.some(function (x) { return Math.abs(days(x, d)) <= 3; }); }).sort();
+}
+/* money that is divided when it comes: statements and what he marked as pay himself */
+function payouts(D, P, F) {
+  var st = startOf(P), off = (P && P.skip) || [];
+  var L = statements(P, F).filter(function (x) { return x.date >= st && off.indexOf(x.key) < 0; });
+  D.moves.forEach(function (m) { if (m.kind === 'income' && m.pay && m.date >= st) L.push({ key: 'mv:' + m.id, date: m.date, work: m.date, amount: r2(m.amount), ref: m.note || '', kind: 'income' }); });
+  return L.sort(byDate);
+}
+
+/* ---------- bills ---------- */
+function dueIn(b, m) { var e = monthEnd(m), d = num(b.day); return !d || d > +e.slice(8) ? e : m + '-' + pad(d); }
+/* one bill in one month: need, when it is due and since when money is collected for it */
+function instances(D, P, F, upto) {
+  var st = startOf(P), out = [], sm = monthOf(st), um = monthOf(upto);
+  D.bills.forEach(function (b) {
+    if (b.month) { out.push(inst(b, b.month, max(st, isISO(b.since) ? b.since : st))); return; }
+    var m = b.from_month && b.from_month > sm ? b.from_month : sm;
+    for (; m <= um; m = addMonth(m, 1)) { if (b.till_month && m > b.till_month) break; var prev = addDays(dueIn(b, addMonth(m, -1)), 1); out.push(inst(b, m, max(st, prev))); }
+  });
+  function inst(b, m, open) {
+    var p = null; D.pays.forEach(function (x) { if (x.bill_id === b.id && x.month === m) p = x; });
+    return { key: b.id + '|' + m, bill: b, name: b.name, month: m, due: dueIn(b, m), open: open, need: r2(p ? p.amount : b.amount), pay: p, paid: !!p, truck: !!b.truck, have: 0, parts: [] };
+  }
+  /* a payment for the truck that is already in Accounting counts once: the document pays the bill */
+  var used = {};
+  out.filter(function (i) { return i.truck; }).sort(function (a, b) { return a.due < b.due ? -1 : 1; }).forEach(function (i) {
+    var hit = null; truckCosts(D, P, F).forEach(function (c) {
+      if (c.src !== 'ag' || c.off || used[c.id] || c.date < st || Math.abs(c.amount - num(i.pay ? i.pay.amount : i.bill.amount)) > Math.max(1, num(i.bill.amount) * 0.02)) return;
+      if (c.date < addDays(i.due, -25) || c.date > addDays(i.due, 20)) return;
+      if (!hit || Math.abs(days(c.date, i.due)) < Math.abs(days(hit.date, i.due))) hit = c;
+    });
+    if (hit) { used[hit.id] = 1; i.doc = hit; if (!i.pay) { i.paid = true; i.need = hit.amount; i.pay = { amount: hit.amount, date: hit.date, auto: true, acc: null }; } }
+  });
+  out.used = used;
+  return out.sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : num(a.bill.sort) - num(b.bill.sort); });
+}
+
+/* ---------- the whole picture on a day ---------- */
+function state(D, P, F, tdIn) {
+  P = P || {}; F = F || {}; D = clean(D);
+  var st = startOf(P), before = tdIn < st, td = before ? st : tdIn, horizon = addDays(td, 62);
+  var I = instances(D, P, F, horizon), used = I.used, credit = {}, i;
+  D.accounts.forEach(function (a) { if (a.kind === 'credit') credit[a.id] = 1; });
+  var pays = payouts(D, P, F), exp = expected(D, P, F, addDays(td, 1), horizon), share = truckShare(D, P, F, tdIn);
+  var costs = truckCosts(D, P, F).filter(function (c) { return !c.off && !used[c.id] && c.date >= st; });
+  /* everything that moves cash, in time order */
+  var ev = [];
+  D.moves.forEach(function (m) {
+    if (m.date < st) return; var a = num(m.amount);
+    if (m.kind === 'income' && !m.pay) ev.push({ date: m.date, o: 1, cash: credit[m.acc] ? 0 : a });
+    else if (m.kind === 'adjust') ev.push({ date: m.date, o: 0, cash: credit[m.acc] ? 0 : a });
+    else if (m.kind === 'transfer') ev.push({ date: m.date, o: 2, cash: (credit[m.to_acc] ? 0 : a) - (credit[m.acc] ? 0 : a) });
+  });
+  pays.forEach(function (p) { ev.push({ date: p.date, o: 1, cash: p.amount, payout: p }); });
+  I.forEach(function (x) { if (x.pay && x.pay.date >= st) ev.push({ date: x.pay.date, o: 3, cash: credit[x.pay.acc] ? 0 : -num(x.pay.amount), bill: x }); });
+  costs.forEach(function (c) { ev.push({ date: c.date, o: 4, cash: credit[c.acc] ? 0 : -c.amount, cost: credit[c.acc] ? 0 : c.amount }); });
+  D.spends.forEach(function (s) { if (!s.truck && s.date >= st) ev.push({ date: s.date, o: 5, cash: credit[s.acc] ? 0 : -num(s.amount), life: credit[s.acc] ? 0 : num(s.amount) }); });
+  ev.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.o - b.o; });
+  var cash = 0, res = 0, future = [], lifeSince = 0, lastPay = null, freeAt = null, got = 0;
+  function aside() { var s = 0; I.forEach(function (x) { if (!(x.paid && x.pay.date <= (aside.d || td))) s += x.have; }); return s; }
+  for (i = 0; i < ev.length; i++) {
+    var e = ev[i]; if (e.date > td) { if (e.payout) future.push(e.payout); continue; }
+    cash += e.cash;
+    if (e.cost) res -= Math.min(res, e.cost);
+    if (e.life) lifeSince += e.life;
+    if (e.payout) {
+      got++; aside.d = e.date;
+      var sp = split(e.payout, r2(cash - aside() - res));
+      Object.keys(sp.parts).forEach(function (k) { if (k === 'truck') { res += sp.parts[k]; return; } I.forEach(function (x) { if (x.key === k) { x.have = r2(x.have + sp.parts[k]); x.parts.push({ key: e.payout.key, date: e.payout.date, v: sp.parts[k] }); } }); });
+      e.payout.split = sp; lastPay = e.payout; lifeSince = 0; freeAt = r2(cash - aside() - res);
+    }
+  }
+  aside.d = td;
+  /* what a payout gives to every envelope: saved by him, or the even share that is left until the due day */
+  function split(p, freeAfter) {
+    var saved = null; D.splits.forEach(function (s) { if (s.key === p.key) saved = s; });
+    if (saved) { var q = {}; Object.keys(saved.parts || {}).forEach(function (k) { if (num(saved.parts[k]) > 0) q[k] = r2(saved.parts[k]); }); return { parts: q, saved: true }; }
+    var left = Math.max(0, Math.min(p.amount, freeAfter)), parts = {};
+    var dates = pays.map(function (x) { return x.date; }).concat(exp).filter(function (d) { return d > p.date; });
+    I.forEach(function (x) {
+      if (x.paid && x.pay.date <= p.date) return; if (x.open > p.date) return;
+      var rest = r2(x.need - x.have); if (rest <= 0.004) return;
+      var n = 1 + dates.filter(function (d) { return d <= x.due; }).length, v = n > 1 ? Math.min(rest, Math.ceil(rest / n)) : rest;
+      v = r2(Math.min(v, left)); if (v > 0) { parts[x.key] = v; left = r2(left - v); }
+    });
+    var t = Math.min(truckShare(D, P, F, p.date), left); if (t > 0) parts.truck = r2(t);
+    return { parts: parts, saved: false };
+  }
+  I.forEach(function (x) {
+    if (x.paid && x.pay.date <= td) x.have = x.need;
+    x.left = x.paid ? 0 : r2(Math.max(0, x.need - x.have));
+    x.late = !x.paid && x.due < td; x.days = days(td, x.due);
+    var ds = future.map(function (p) { return p.date; }).concat(exp).filter(function (d) { return d <= x.due && d > td; }).sort();
+    x.more = ds.length; x.ready = ds.length ? ds[ds.length - 1] : null;
+    x.short = !x.paid && !ds.length && x.left > 0.004 && x.open <= td;
+  });
+  var put = 0; I.forEach(function (x) { if (!x.paid) put += x.have; });
+  cash = r2(cash); res = r2(res); put = r2(put);
+  var free = r2(cash - put - res), nextA = future[0] ? future[0].date : null, nextE = exp[0] || null, next = null;
+  if (nextA && (!nextE || nextA <= nextE)) next = { date: nextA, amount: future[0].amount, known: true }; else if (nextE) next = { date: nextE, amount: (P.next && P.next.date === nextE && num(P.next.amount)) || usual(P, F), known: false };
+  var n = next ? Math.max(1, days(td, next.date)) : null;
+  return {
+    today: td, before: before, start: st, cash: cash, aside: put, truck: res, free: free, next: next, days: n, perDay: n && free > 0 ? r2(free / n) : null,
+    items: I, payouts: pays.filter(function (p) { return p.date <= td; }), future: future, expected: exp, waiting: before ? null : expected(D, P, F, addDays(td, -3), td)[0] || null, share: share, usual: usual(P, F),
+    lastPay: lastPay, spentSince: r2(lifeSince), lifeSince: freeAt == null ? null : r2(freeAt), costs: costs, empty: !got && !ev.some(function (e2) { return e2.o === 0 || e2.o === 1; })
+  };
+}
+function clean(D) { D = D || {}; return { accounts: D.accounts || [], bills: D.bills || [], pays: D.pays || [], spends: D.spends || [], moves: D.moves || [], splits: D.splits || [] }; }
+
+/* ---------- accounts (only if he keeps them) ---------- */
+function balances(D, P, F, tdIn) {
+  D = clean(D); P = P || {}; var st = startOf(P), td = max(tdIn, st), b = { '': 0 }; D.accounts.forEach(function (a) { b[a.id] = 0; });
+  function add(acc, v) { var k = acc && b[acc] != null ? acc : ''; b[k] += v; }
+  function on(d) { return d >= st && d <= td; }
+  payouts(D, P, F).forEach(function (p) { if (!on(p.date)) return; var m = p.kind === 'income' ? find(D.moves, p.key.slice(3)) : null; add(m ? m.acc : P.payAcc, p.amount); });
+  D.moves.forEach(function (m) { if (!on(m.date)) return; var a = num(m.amount); if (m.kind === 'income' && !m.pay) add(m.acc, a); else if (m.kind === 'adjust') add(m.acc, a); else if (m.kind === 'transfer') { add(m.acc, -a); add(m.to_acc, a); } });
+  var I = instances(D, P, F, td);
+  I.forEach(function (x) { if (!x.pay || !on(x.pay.date)) return; add(x.pay.auto ? P.payAcc : x.pay.acc, -num(x.pay.amount)); if (x.bill.card && b[x.bill.card] != null) add(x.bill.card, num(x.pay.amount)); });
+  truckCosts(D, P, F).forEach(function (c) { if (!c.off && !I.used[c.id] && on(c.date)) { var s = c.mg ? find(D.spends, c.mg) : null; add(c.src === 'my' ? c.acc : s ? s.acc : P.payAcc, -c.amount); } });
+  D.spends.forEach(function (s) { if (!s.truck && on(s.date)) add(s.acc, -num(s.amount)); });
+  Object.keys(b).forEach(function (k) { b[k] = r2(b[k]); });
+  return b;
+}
+function find(a, id) { for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
+
+/* ---------- totals of a period: a trip or a month ---------- */
+function periodSum(D, P, F, from, to, byWork) {
+  D = clean(D); var st = startOf(P), a = max(from, st), o = { from: a, to: to, income: 0, other: 0, truck: 0, bills: 0, life: 0, credit: 0, n: 0, cats: [] }, cr = {}, c = {};
+  D.accounts.forEach(function (x) { if (x.kind === 'credit') cr[x.id] = 1; });
+  function on(d) { return d >= a && d <= to; }
+  payouts(D, P, F).forEach(function (p) { if (on(byWork ? p.work : p.date)) o.income += p.amount; });
+  D.moves.forEach(function (m) { if (m.kind === 'income' && !m.pay && on(m.date)) o.other += num(m.amount); });
+  var I = instances(D, P, F, max(to, a));
+  I.forEach(function (x) { if (x.pay && on(x.pay.date)) { if (x.truck) o.truck += num(x.pay.amount); else o.bills += num(x.pay.amount); } });
+  truckCosts(D, P, F).forEach(function (t) { if (!t.off && !I.used[t.id] && on(t.date)) o.truck += t.amount; });
+  D.spends.forEach(function (s) { if (s.truck || !on(s.date)) return; var v = num(s.amount), k = norm(s.cat) || '-'; o.n++; if (cr[s.acc]) o.credit += v; else o.life += v; c[k] = c[k] || { name: s.cat || '', v: 0, n: 0 }; c[k].v += v; c[k].n++; });
+  o.cats = Object.keys(c).map(function (k) { c[k].v = r2(c[k].v); return c[k]; }).sort(function (x, y) { return y.v - x.v; });
+  ['income', 'other', 'truck', 'bills', 'life', 'credit'].forEach(function (k) { o[k] = r2(o[k]); });
+  o.home = r2(o.income + o.other - o.truck); o.left = r2(o.home - o.bills - o.life); o.days = Math.max(1, days(a, to) + 1);
+  return o;
+}
+/* a trip lasts until the next one starts, days at home included */
+function tripPeriods(P, F, td) {
+  var st = startOf(P), T = trips(F), out = [];
+  T.forEach(function (t, i) { var nx = T[i + 1] ? addDays(T[i + 1].start, -1) : null, to = nx || max(td, t.end); if (to < st || t.start > td || (t.start < st && nx)) return; out.push({ name: t.name, from: max(t.start, st), start: t.start, to: min(to, max(td, st)), full: to, end: t.end }); });
+  return out.reverse();
+}
+function months(P, td) { var st = startOf(P), out = [], m = monthOf(max(td, st)); while (m >= monthOf(st)) { out.push(m); m = addMonth(m, -1); } return out; }
+
+/* ---------- categories: what he uses most comes first; a word he has already used finds its category by itself ---------- */
+var CATS = ['Продукты', 'Еда в дороге', 'Кафе', 'Машина', 'Дом', 'Покупки', 'Здоровье', 'Связь', 'Развлечения', 'Другое'];
+/* word lists: "abc" - a word that begins with abc, "=abc" - exactly this word */
+function words(list) { var W = 'a-zа-я0-9'; return new RegExp('(?:^|[^' + W + '])(?:' + list.split('|').map(function (x) { return x.charAt(0) === '=' ? x.slice(1) + '(?![' + W + '])' : x; }).join('|') + ')', 'i'); }
+var WORDS = [
+  ['Еда в дороге', words('кофе|coffee|starbucks|старбакс|dunkin|данкин|завтрак|обед|ужин|перекус|снек|snack|=вода|=воды|=воду|водичк|=кола|=колу|=coke|энергетик|red ?bull|monster|mcdonald|макдон|=мак|burger|бургер|wendy|subway|сабвей|taco|тако|chipotle|чипотле|pizza|пицц|шаурм|kfc|chick|panda|=еда|=еду|=еды|=food|покушал|поел|love.?s|лавс|pilot|пилот|flying j|petro|truck ?stop|тракстоп|=душ|shower|ice cream|морожен')],
+  ['Продукты', words('продукт|grocer|walmart|волмарт|уолмарт|costco|костко|aldi|алди|kroger|trader joe|ralphs|vons|whole foods|sprouts|safeway|food ?4 ?less|молоко|хлеб|мясо|овощ|фрукт|магазин')],
+  ['Кафе', words('кафе|ресторан|restaurant|=бар|=суши|sushi')],
+  ['Машина', words('парковк|parking|uber|убер|lyft|такси|taxi|мойк|car ?wash|бензин|=gas')],
+  ['Дом', words('=дом|=дома|для дома|мебел|ikea|икеа|home ?depot|хоум|посуд|стирк|прачечн|laundry|квартир')],
+  ['Покупки', words('одежд|обув|кроссов|куртк|штаны|футболк|носки|amazon|амазон|ebay|target|таргет|подарок|подарк|temu|shein|nike')],
+  ['Здоровье', words('аптек|pharmacy|cvs|walgreens|лекарств|таблет|врач|доктор|стоматолог|зубн|витамин|=зал|=gym|фитнес')],
+  ['Связь', words('verizon|веризон|t-?mobile|starlink|старлинк|интернет|телефон|=sim|связь')],
+  ['Развлечения', words('кино|movie|netflix|нетфликс|spotify|спотифай|youtube|ютуб|=игра|=игры|=игру|=game|steam|playstation|подписк|концерт|бильярд|боулинг')]
+];
+var TRUCK = words('cat ?scale|кэт ?скейл|кат ?скейл|=весы|взвес|=def|=деф|присадк|additive|антигел|anti-?gel|howes|дизел|diesel|солярк|масло для трак|масло в трак|oil change|замена масла|=шина|=шины|=шину|=tires?|стреп|strap|тарп|tarp|=цепь|=цепи|=цепей|chain|биндер|binder|трейлер|trailer|трак|truck ?wash|=tolls?|=толл|=толлы|пермит|permit|prepass|фильтр|тормоз|лампочк|=dot');
+function cats(D, P) {
+  var base = P && P.cats && P.cats.length ? P.cats : CATS, c = {}, order = {}; base.forEach(function (n, i) { c[norm(n)] = { name: n, n: 0 }; order[norm(n)] = i; });
+  (D.spends || []).forEach(function (s) { if (s.truck || !s.cat) return; var k = norm(s.cat); if (!c[k]) { c[k] = { name: s.cat, n: 0 }; order[k] = 50; } c[k].n++; });
+  return Object.keys(c).sort(function (a, b) { if ((a === 'другое') !== (b === 'другое')) return a === 'другое' ? 1 : -1; return c[b].n - c[a].n || order[a] - order[b]; }).map(function (k) { return c[k].name; });
+}
+function has(list, n) { for (var i = 0; i < list.length; i++) if (norm(list[i]) === norm(n)) return list[i]; return null; }
+/* { cat, truck, sure } for the words of a purchase */
+function guess(text, D, P) {
+  var t = norm(text), L = cats(D, P), hit = null; if (!t) return { cat: null, truck: false, sure: false };
+  L.forEach(function (n) { var k = norm(n); if (k === t) hit = { cat: n, truck: false, sure: true }; }); if (hit) return hit;
+  if (/^(трак|truck)$/.test(t)) return { cat: null, truck: true, sure: true };
+  var S = (D.spends || []).slice().sort(function (a, b) { return String(b.created_at || b.date) < String(a.created_at || a.date) ? -1 : 1; });
+  for (var i = 0; i < S.length; i++) if (norm(S[i].note) === t) return { cat: S[i].truck ? null : S[i].cat, truck: !!S[i].truck, sure: true };
+  L.forEach(function (n) { var k = norm(n); if (!hit && k !== 'другое' && k.length > 3 && (' ' + t + ' ').indexOf(' ' + k + ' ') >= 0) hit = { cat: n, truck: false, sure: true }; }); if (hit) return hit;
+  if (TRUCK.test(t)) return { cat: null, truck: true, sure: true };
+  for (i = 0; i < WORDS.length; i++) if (WORDS[i][1].test(t)) { var n = has(L, WORDS[i][0]); if (n) return { cat: n, truck: false, sure: true }; }
+  return { cat: null, truck: false, sure: false };
+}
+/* "еда 25", "25.40 walmart", "кофе 6 баксов вчера", "+500 тим вернул": one purchase in one line; null when it is something else */
+var NOT = /\?|\d\s*%|\d{1,2}:\d{2}/, NOTW = words('=mi|=миль|=мили|=миля|груз|=рейс|=рейса|ставк|=rate|broker|брокер|диспетч|галлон|=gal|=gallons?|=lbs?|фунт|недел|=pod|=bol|=pti|=ice(?! ?cream)|айс|сколько|покажи|=дай|пришли|посчитай|какой|какая|когда|почему|выгруз|погруз|январ|феврал|=марта|апрел|=мая|июн|июл|август|сентябр|октябр|ноябр|декабр|стейтмент|statement|паллет|pallet');
+function parseSpend(line, td) {
+  var s = String(line || '').trim().replace(/\s+/g, ' '); if (!s || s.length > 70 || NOT.test(s) || NOTW.test(s)) return null;
+  var date = td; s = s.replace(/(^|\s)(позавчера|вчера|сегодня|yesterday|today)(?=\s|$|[,.!])/i, function (m, a, w) { w = w.toLowerCase(); date = addDays(td, w === 'позавчера' ? -2 : w === 'вчера' || w === 'yesterday' ? -1 : 0); return ' '; }).replace(/\s+/g, ' ').trim();
+  var N = s.match(/\d[\d.,]*/g) || []; if (N.length !== 1) return null;
+  var m = s.match(/([+＋]\s*)?(\$\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?!\d)\s*(k|к|тыс\S*)?(?=\s|$|\$|б|д|u|,|\.|!)\s*(\$|бакс\S*|доллар\S*|долл?\.?|usd|bucks)?/i); if (!m) return null;
+  var raw = m[3].replace(/,(?=\d{3}(\D|$))/g, '').replace(',', '.'), v = parseFloat(raw) * (m[4] ? 1000 : 1), money = !!(m[2] || m[5]);
+  var rest = (s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length)).replace(/^[\s,.;:\-–—]+|[\s,.;:!\-–—]+$/g, '').replace(/\s+/g, ' ').trim();
+  if (!(v > 0) || v >= 100000 || (!money && v > 3000)) return null; if (rest.split(' ').length > 6 || /\d/.test(rest)) return null;
+  var inc = !!m[1] || /^(пришло|получил|вернули|вернул|доход|аванс)(\s|$)/i.test(rest); if (/^(потратил|купил|заплатил|отдал|трата|минус|внеси|запиши|добавь)\s+/i.test(rest)) rest = rest.replace(/^\S+\s+(на\s+|за\s+)?/i, '');
+  rest = rest.replace(/^(на|за|в|for)\s+(?!дорог)/i, '').replace(/\s+(на|за|в)$/i, '');
+  if (!rest && !money && !/^[+＋]?\s*\d+([.,]\d{1,2})?$/.test(s)) return null;
+  return { amount: r2(v), note: rest.slice(0, 80), date: date, income: inc };
+}
+/* several at once: every line, or "еда 25, кофе 6 и такси 20" */
+function parseSpends(text, td) {
+  var L = String(text || '').split(/\n|;/).map(function (x) { return x.trim(); }).filter(Boolean), out = []; if (!L.length || L.length > 12) return null;
+  for (var i = 0; i < L.length; i++) {
+    var x = parseSpend(L[i], td), many = null;
+    if (!x) { var q = L[i].split(/,\s+|\s+(?:и|and|плюс)\s+/); if (q.length > 1 && q.length < 9) { many = q.map(function (y) { return parseSpend(y, td); }); if (!many.every(Boolean)) many = null; else if (many[0].date !== td) many.forEach(function (y) { if (y.date === td) y.date = many[0].date; }); } if (!many) return null; }
+    out = out.concat(many || [x]);
+  }
+  return out;
+}
+
+G.MG2 = { START: START, CATS: CATS, num: num, r2: r2, norm: norm, iso: iso, parse: parse, today: today, isISO: isISO, addDays: addDays, days: days, monthOf: monthOf, addMonth: addMonth, monthEnd: monthEnd, dow: dow, startOf: startOf,
+  payday: payday, statements: statements, usual: usual, truckCosts: truckCosts, truckWeek: truckWeek, truckShare: truckShare, trips: trips, expected: expected, payouts: payouts, dueIn: dueIn, instances: instances, state: state, balances: balances,
+  periodSum: periodSum, tripPeriods: tripPeriods, months: months, cats: cats, guess: guess, parseSpend: parseSpend, parseSpends: parseSpends, find: find, clean: clean };
+})(typeof window !== 'undefined' ? window : globalThis);

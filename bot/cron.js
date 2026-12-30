@@ -6,12 +6,14 @@ import { applyWaiting, frostFor, SERV, B } from './cards.js';
 import { calcSide, hash, sideTz, SIDE, placeOf, dur } from './det.js';
 import { serviceStatus } from './agent.js';
 import { asks } from './ask.js';
+import { syncMoney, nudge, mine } from './money.js';
 const once = async (u, key) => !!(await insIgnore('tg_sent', { user_id: u.uid, key }));
 const kb = (rows) => ({ reply_markup: { inline_keyboard: rows } });
 export async function tick(u) {
   const run = async (n, f) => { try { await f(); } catch (e) { console.error('cron', n, e?.message); } };
   const { d } = await getDraft(u.uid), L = real(d), on = (k) => u.settings[k] !== false;
   await run('ask', () => asks(u));
+  await run('money', () => syncMoney(u));
   await run('wait', () => applyWaiting(u));
   await run('stops', async () => {
     for (const { l, i } of L) for (const k of ['pu', 'de']) {
@@ -25,6 +27,7 @@ export async function tick(u) {
   /* everything below comes at a fixed hour of the place where he is */
   const t0 = localDT(u.tz).slice(0, 10), act = L.find(({ l }) => l.pickup <= t0 && l.delivery >= t0), z = act ? await sideTz(u, act.l, act.l.delivery === t0 ? 'de' : 'pu') : u.tz, now = localDT(z), td = now.slice(0, 10), h = +now.slice(11, 13), at = (a, b = a + 3) => h >= a && h < b;
   if (on('appt') && at(19, 22)) await run('tomorrow', async () => { const tm = addDaysISO(td, 1), S = []; for (const { l } of L) for (const k of ['pu', 'de']) if ((k === 'pu' ? l.pickup : l.delivery) === tm && !H.isDT(l.det?.[k]?.in)) S.push(`• ${SIDE[k]}: <b>${esc(placeOf(l, k))}</b>${l.det?.[k]?.ap ? ' в ' + l.det[k].ap.slice(11) : ''}${l.loadNo ? ', № ' + esc(l.loadNo) : ''}`); if (S.length && await once(u, 'tm:' + tm)) await say(u.chat, '🗓 <b>Завтра</b>\n' + S.join('\n')); });
+  if (u.settings.money === true && at(20, 22)) await run('nudge', async () => { if (!(await mine(u)) || await one('tg_sent', { user_id: u.uid, key: 'mn:' + td, select: 'key' })) return; const t = await nudge(u, td); if (await once(u, 'mn:' + td) && t) await say(u.chat, '💵 ' + t); });
   if (on('pti') && act && at(6, 10)) await run('pti', async () => { if (await one('pti_reports', { user_id: u.uid, day: td, kind: 'pti', status: 'done', select: 'id' })) return; if (await once(u, 'pti:' + td)) await say(u.chat, '🔦 Доброе утро! PTI за сегодня ещё не сделан.', kb([[{ text: 'Открыть PTI', url: 'https://ownergladiator.github.io/pti/' }]])); });
   if (on('frost') && (at(7, 10) || at(18, 21))) await run('frost', async () => { const x = L.find(({ l }) => l.fromGeo && l.toGeo && l.delivery >= td && l.pickup <= addDaysISO(td, 1)); if (!x) return; const key = `fr:${hash(x.l)}:${td}`; if (await one('tg_sent', { user_id: u.uid, key, select: 'key' })) return; const r = await road(x.l.fromGeo, x.l.toGeo); if (r.est) return; const f = await frostFor({ ...u, tz: z }, x.l, r.line); if (f && await once(u, key)) await say(u.chat, f); });
   if (on('maint') && at(10, 13)) await run('maint', async () => { const W = allWeeks(d, await getWeeks(u.uid)), s = await serviceStatus(u, W); for (const k in s) { const v = s[k]; if (!v.last || v.miles_since < v.every * 0.9) continue; const lv = v.miles_since >= v.every ? 100 + Math.floor((v.miles_since - v.every) / 2000) : 90, sn = u.settings.service?.[k]?.snooze; if (sn && sn > td) continue; if (await once(u, `sv:${k}:${v.last}:${lv}`)) await say(u.chat, `🔧 <b>${SERV[k].n[0].toUpperCase() + SERV[k].n.slice(1)}</b>: с ${dm(v.last)} проехал около ${n0(v.miles_since)} mi, интервал ${n0(v.every)} mi.${v.miles_since >= v.every ? ' Пора менять.' : ' Скоро менять.'}`, kb([[B('✅ Поменял сегодня', `S:done:${k}`)], [B('Поменял раньше', `S:when:${k}`), B('Через неделю', `S:later:${k}`)]])); } });
