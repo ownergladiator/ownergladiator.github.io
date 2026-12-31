@@ -978,7 +978,7 @@ G.AGParse = P;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script src="calc.js?v=1"></script>
-<script src="report.js?v=2"></script>
+<script src="report.js?v=3"></script>
 <script>
 (function () {
 'use strict';
@@ -990,7 +990,7 @@ var CFG = {
   bucket: 'ag-docs',
   hub: 'https://ownergladiator.github.io/', dispatch: 'https://ownergladiator.github.io/dispatch/', money: 'https://ownergladiator.github.io/money/'
 };
-var VER = '1.3';
+var VER = '1.4';
 
 /* ---------------- small helpers ---------------- */
 var Store = { mem: {},
@@ -1041,7 +1041,7 @@ var L = {
   'a.go': ['PDF с чеками, Excel или ссылка — за любые даты', 'PDF with receipts, Excel or a link — for any dates'],
   'a.per': ['За какой период', 'Which period'], 'a.from': ['С', 'From'], 'a.to': ['По', 'To'], 'a.q': ['{q} кв. {y}', 'Q{q} {y}'],
   'a.basis': ['Считать стейтменты', 'Count statements'], 'a.pay': ['По дате выплаты', 'By payout date'], 'a.doc': ['По неделе работы', 'By week worked'],
-  'a.payH': ['Для налогов обычно смотрят, когда деньги пришли. Неоплаченные инвойсы в расходы не входят.', 'For taxes what usually matters is when the money came in. Unpaid invoices are left out of the costs.'],
+  'a.payH': ['Для налогов обычно смотрят, когда деньги пришли и ушли. Инвойсы считаются по дате оплаты, неоплаченные в расходы не входят.', 'For taxes what usually matters is when the money moved. Invoices count on the day they were paid, unpaid ones are left out of the costs.'],
   'a.docH': ['Как на странице «Итоги»: по последней доставке недели, неоплаченные инвойсы тоже в расходах.', 'As on the Summary page: by the last delivery of the week, unpaid invoices are counted too.'],
   'a.inc': ['Доход (gross)', 'Income (gross)'], 'a.exp': ['Расходы', 'Expenses'], 'a.prof': ['Прибыль', 'Profit'], 'a.held': ['удержано {a}', 'withheld {a}'], 'a.own': ['+ свои {a}', '+ own {a}'], 'a.bank': ['на счёт {a}', 'received {a}'],
   'a.files': ['Документов с файлами: {a} из {b}', 'Documents with files: {a} of {b}'],
@@ -1111,7 +1111,7 @@ var L = {
   'w.net': ['Gross − удержания не равно Net Pay', 'Gross − deductions is not Net Pay'], 'w.noloads': ['Грузы не найдены', 'No loads found'], 'w.nodate': ['Дата не найдена — проверьте', 'No date found — please check'],
   'w.nototal': ['Итог посчитан по строкам', 'The total was summed from the lines'], 'w.sum': ['Строки не сходятся с итогом', 'Lines do not add up to the total'], 'w.check': ['Проверьте цифры', 'Please check the numbers'],
 
-  'i.t': ['Инвойс', 'Invoice'], 'i.shop': ['Сервис', 'Shop'], 'i.veh': ['Техника', 'Vehicle'], 'i.paid': ['Оплачен', 'Paid'], 'i.due': ['К оплате', 'To pay'], 'i.paidOn': ['Оплачен {d}', 'Paid {d}'],
+  'i.t': ['Инвойс', 'Invoice'], 'i.shop': ['Сервис', 'Shop'], 'i.veh': ['Техника', 'Vehicle'], 'i.paid': ['Оплачен', 'Paid'], 'i.due': ['К оплате', 'To pay'], 'i.paidOn': ['Оплачен {d}', 'Paid {d}'], 'i.when': ['Когда оплачен', 'Paid on'], 'i.whenE': ['Если не указать, считается день инвойса.', 'If left empty, the day of the invoice is used.'], 'i.whenH': ['По этой дате инвойс попадёт в отчёт бухгалтеру и спишется в MoneyGladiator.', 'The invoice goes into the accountant’s report and is taken in MoneyGladiator on this date.'],
   'i.markPaid': ['Отметить оплаченным', 'Mark as paid'], 'i.markDue': ['Вернуть в неоплаченные', 'Mark as unpaid'], 'i.labor': ['Работа', 'Labor'], 'i.parts': ['Запчасти', 'Parts'], 'i.fees': ['Сборы', 'Fees'],
   'i.tax': ['Налог', 'Tax'], 'i.tech': ['мастер {n}', 'tech {n}'], 'i.none': ['Инвойсов пока нет', 'No invoices yet'],
   'i.noneT': ['Загрузите PDF-инвойс из сервиса — дата, техника, работы, запчасти и оплата прочитаются сами.', 'Upload a shop invoice PDF — the date, vehicle, labor, parts and payment are read automatically.'],
@@ -1251,8 +1251,8 @@ async function loadAll() {
   var seq = ++loadSeq, uid = S.user.id;
   S.loading = true; setSync();
   try {
-    var q = await sb.from('ag_docs').select('*').eq('user_id', uid).order('doc_date', { ascending: false });
-    if (q.error) throw q.error;
+    /* a thousand at a time: the server gives no more in one answer */
+    var q = { data: [] }; for (var from = 0; ; from += 1000) { var pg = await sb.from('ag_docs').select('*').eq('user_id', uid).order('doc_date', { ascending: false }).order('id').range(from, from + 999); if (pg.error) throw pg.error; q.data = q.data.concat(pg.data || []); if (!pg.data || pg.data.length < 1000) break; }
     var hub = await fetchHub(uid);
     if (seq !== loadSeq) return;
     D.docs = q.data || [];
@@ -1932,7 +1932,8 @@ function invSheet(o) {
   if (o.paid) {
     var p = Array.isArray(d.payments) && d.payments.length ? d.payments[d.payments.length - 1] : null;
     h += '<div class="alert ok">' + I.check + '<div class="g"><b>' + (C.isISO(d.paidDate) ? t('i.paidOn', { d: dY(d.paidDate) }) : t('i.paid')) + '</b>' + (p ? '<br><span class="mut">' + esc([p.method, p.card].filter(Boolean).join(' · ')) + '</span>' : '') + '</div></div>';
-  } else h += '<div class="alert r">' + I.warn + '<div class="g"><b>' + t('i.due') + ': ' + usd(d.balance != null && d.balance > 0 ? d.balance : o.amount) + '</b><button class="btn g sm" data-act="paid" data-id="' + esc(o.id) + '" data-v="1" style="display:flex">' + I.check + t('i.markPaid') + '</button></div></div>';
+    if (!p) h += '<label class="fld"><span>' + t('i.when') + '</span><input class="in" type="date" data-chg="paidOn" data-id="' + esc(o.id) + '" value="' + (C.isISO(d.paidDate) ? d.paidDate : '') + '"></label><div class="hint">' + t('i.whenH') + '</div>';
+  } else h += '<div class="alert r">' + I.warn + '<div class="g"><b>' + t('i.due') + ': ' + usd(d.balance != null && d.balance > 0 ? d.balance : o.amount) + '</b><label class="fld" style="margin-top:8px"><span>' + t('i.when') + '</span><input class="in" type="date" id="pd-on" value="' + C.today() + '"></label><button class="btn g sm" data-act="paid" data-id="' + esc(o.id) + '" data-v="1" style="display:flex">' + I.check + t('i.markPaid') + '</button></div></div>';
   var tiles = [{ l: t('c.total'), v: usd(o.amount), hl: 1 }];
   if (o.labor || o.parts) tiles.push({ l: t('i.labor'), v: usd(o.labor) }, { l: t('i.parts'), v: usd(o.parts) });
   h += kpi(tiles, tiles.length === 3 ? 'k3' : 'k1');
@@ -1973,10 +1974,10 @@ async function delDoc(id) {
   if (q.error) { toast(t('c.err', { m: errMsg(q.error) }), 4000); return; }
   removeFile(r.file_path); dropRow(id); closeSheet(); render(); toast(t('c.deleted'));
 }
-async function setPaid(id, paid) {
+async function setPaid(id, paid, on) {
   var r = find(D.docs, id); if (!r) return;
   var data = Object.assign({}, r.data || {}, { paid: paid });
-  if (paid && !data.paidDate) data.paidDate = C.today();
+  if (paid && C.isISO(on)) data.paidDate = on; else if (paid && !data.paidDate) data.paidDate = C.today();
   if (!paid) delete data.paidDate;
   var q; try { q = await sb.from('ag_docs').update({ data: data }).eq('id', id).select().single(); } catch (e) { q = { error: e }; }
   if (q.error) { toast(t('c.err', { m: errMsg(q.error) }), 4000); return; }
@@ -2000,7 +2001,7 @@ function dbErr(e) { return /duplicate key|23505/i.test(String((e && (e.message |
 /* ---------------- add / edit by hand ---------------- */
 function openEdit(o, kind) {
   ED = { id: o ? o.id : null, kind: o ? o.kind : kind, was: o || null, file: null, catNew: false, busy: false };
-  ED.f = o ? { date: o.date, amount: o.amount || o.kind === 'statement' ? String(o.amount) : '', title: o.title, ref: o.ref, cat: o.cat, veh: o.veh, note: o.note, paid: o.kind === 'invoice' ? o.paid : true,
+  ED.f = o ? { date: o.date, amount: o.amount || o.kind === 'statement' ? String(o.amount) : '', title: o.title, ref: o.ref, cat: o.cat, veh: o.veh, note: o.note, paid: o.kind === 'invoice' ? o.paid : true, paidOn: (o.d && o.d.paidDate) || '',
       gross: o.gross ? String(o.gross) : '', ded: o.ded ? String(o.ded) : '', pStart: o.pStart || '', pEnd: o.pEnd || o.date, check: o.check || '', miles: o.miles ? String(o.miles) : '', loads: o.loadsN ? String(o.loadsN) : '' }
     : { date: C.today(), amount: '', title: '', ref: '', cat: kind === 'invoice' ? 'maint' : 'other', veh: kind === 'invoice' ? 'truck' : '', note: '', paid: true, gross: '', ded: '', pStart: '', pEnd: C.today(), check: '', miles: '', loads: '' };
   renderEdit();
@@ -2038,7 +2039,8 @@ function editHtml() {
       '<div class="grid2">' + fldDate(t('c.date'), 'ed-date', f.date) + fldMoney(t('i.total'), 'ed-amount', f.amount) + '</div>' + fld(t('i.ref'), 'ed-ref', f.ref, 'autocomplete="off"') + vehSeg(f.veh) +
       '<label class="fld"><span>' + t('i.cat') + '</span><select class="in" id="ed-cat" data-chg="edCat">' + catOptions(ED.catNew ? '' : f.cat) + '</select></label>' +
       (ED.catNew ? fld(t('cat.newPh'), 'ed-catc', f.catc || '', 'autocomplete="off"') : '') +
-      '<label class="sw"><input type="checkbox" id="ed-paid"' + (f.paid ? ' checked' : '') + '>' + t('i.paid') + '</label>';
+      '<label class="sw"><input type="checkbox" id="ed-paid"' + (f.paid ? ' checked' : '') + ' data-chg="edPaid">' + t('i.paid') + '</label>' +
+      (f.paid && !(o && Array.isArray(o.d.payments) && o.d.payments.length) ? fldDate(t('i.when'), 'ed-paidon', f.paidOn || (o && !o.paid ? C.today() : '')) + '<div class="hint">' + t('i.whenE') + '</div>' : '');
   } else {
     var inc = k === 'income';
     h = sheetHd(o ? esc(docTitle(o)) : t(inc ? 'e.newInc' : 'e.newExp')) +
@@ -2058,7 +2060,7 @@ function renderEdit() { openSheet(editHtml(), 'edit'); if (ED.catNew) { var e = 
 /* copy what is typed into ED.f before the form is drawn again */
 function edSync() {
   if (!ED) return;
-  var f = ED.f, map = { 'ed-date': 'date', 'ed-amount': 'amount', 'ed-title': 'title', 'ed-ref': 'ref', 'ed-note': 'note', 'ed-gross': 'gross', 'ed-ded': 'ded', 'ed-ps': 'pStart', 'ed-pe': 'pEnd', 'ed-check': 'check', 'ed-miles': 'miles', 'ed-loads': 'loads', 'ed-catc': 'catc' };
+  var f = ED.f, map = { 'ed-date': 'date', 'ed-amount': 'amount', 'ed-title': 'title', 'ed-ref': 'ref', 'ed-note': 'note', 'ed-gross': 'gross', 'ed-ded': 'ded', 'ed-ps': 'pStart', 'ed-pe': 'pEnd', 'ed-check': 'check', 'ed-miles': 'miles', 'ed-loads': 'loads', 'ed-catc': 'catc', 'ed-paidon': 'paidOn' };
   Object.keys(map).forEach(function (id) { var e = $('#' + id); if (e) f[map[id]] = e.value; });
   var p = $('#ed-paid'); if (p) f.paid = p.checked;
   var c = $('#ed-cat'); if (c) { ED.catNew = c.value === '__new'; if (!ED.catNew) f.cat = c.value; }
@@ -2089,7 +2091,8 @@ async function edSave() {
     data.vehKind = f.veh || '';
     if (k === 'invoice') {
       data.paid = !!f.paid;
-      if (data.paid && !data.paidDate && (!was || !was.paid)) data.paidDate = C.today();
+      if (data.paid && $('#ed-paidon') && C.isISO(f.paidOn)) data.paidDate = f.paidOn;
+      if (data.paid && !data.paidDate && (!was || !was.paid)) data.paidDate = was ? C.today() : f.date;
       if (!data.paid) delete data.paidDate;
       if (was && !data.manual && was.amount !== a) data.edited = true;
       row = { kind: 'invoice', doc_date: f.date, amount: a, title: String(f.title || '').trim(), ref: String(f.ref || '').trim(), category: cat || 'maint', data: data };
@@ -2358,7 +2361,7 @@ var ACT = {
     el.dataset.sure = '1'; var s = el.querySelector('span'); if (s) s.textContent = t('c.delSure');
     clearTimeout(delT); delT = setTimeout(function () { delete el.dataset.sure; if (s) s.textContent = t('c.del'); }, 4000);
   },
-  paid: function (el) { el.disabled = true; setPaid(el.dataset.id, el.dataset.v === '1'); },
+  paid: function (el) { el.disabled = true; setPaid(el.dataset.id, el.dataset.v === '1', ($('#pd-on') || {}).value); },
   fuelTx: function () { S.fuelOpen = !S.fuelOpen; if (SHEET && SHEET.id) openDoc(SHEET.id); },
   perMode: function (el) { setPer(el.dataset.m, ''); render(); },
   perNav: function (el) { var ids = perIds(S.per.mode), i = ids.indexOf(S.per.id) + (+el.dataset.d); if (ids[i]) { setPer(S.per.mode, ids[i]); render(); } },
@@ -2404,8 +2407,10 @@ var ACT = {
   authGo: function () { authGo(); }, authForgot: function () { authForgot(); }
 };
 var CHG = {
+  paidOn: function (el) { if (C.isISO(el.value)) setPaid(el.dataset.id, true, el.value); },
   files: function (el) { importFiles(el.files); },
   edFile: function (el) { edSync(); ED.file = el.files && el.files[0] ? el.files[0] : null; renderEdit(); },
+  edPaid: function () { edSync(); renderEdit(); },
   edCat: function (el) { var was = ED.catNew; edSync(); if (ED.catNew !== was) renderEdit(); },
   impKind: function (el) { var it = IMP && IMP.items[+el.dataset.i]; if (it && it.f) { it.f.kind = el.value; renderImport(); } },
   accDate: function (el) { var a = acc(); a[el.dataset.k] = el.value; if (a.from && a.to && a.from > a.to) { if (el.dataset.k === 'from') a.to = a.from; else a.from = a.to; } a.pre = ''; accSave(); render(); },

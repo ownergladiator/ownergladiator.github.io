@@ -94,7 +94,7 @@ header img{width:40px;height:40px}h1{font-size:23px}
 </head>
 <body>
 <div class="wrap" id="app"><div class="card big mut" id="ld">Loading…</div></div>
-<script src="../calc.js?v=1"></script><script src="../report.js?v=2"></script>
+<script src="../calc.js?v=1"></script><script src="../report.js?v=3"></script>
 <script>
 (function () {
 'use strict';
@@ -206,7 +206,7 @@ async function getFile(o) { var r = await fetch(DATA.files[o.id]); if (!r.ok) th
 async function make(k) {
   if (busy) return; busy = true; var st = $('#st'), bs = document.querySelectorAll('.dl button'); function lock(v) { Array.prototype.forEach.call(document.querySelectorAll('.dl button'), function (b) { b.disabled = v; }); }
   try {
-    if (Date.now() - at > 45 * 60000) await load(false);      /* the file addresses live one hour */
+    if (Date.now() - at > 45 * 60000 && !(await load(false))) { st = $('#st'); if (st) st.textContent = x('fail'); busy = false; return; }      /* the file addresses live one hour */
     st = $('#st'); lock(true); st.textContent = x('prep');
     var o = { getFile: getFile, statements: DATA.opts.stm !== false, onStep: function (a, b) { if (b) st.textContent = x('step', { a: a, b: b }); } }, r = k === 'pdf' ? await R.pdf(REP, o) : k === 'zip' ? await R.zip(REP, o) : await R.xlsx(REP);
     var n = R.fileName(REP, k), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([r.data], { type: R.MIME[k] })); a.download = n; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 60000);

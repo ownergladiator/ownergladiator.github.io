@@ -35,12 +35,17 @@ export const stateOf = (d, weeks = []) => ({
   mpg: num(d.mpg) || 9, diesel: num(d.dieselPrice), label: d.weekLabel || '', trip: d.tripName || '', wFrom: isISO(d.weekFrom) ? d.weekFrom : '', wTo: isISO(d.weekTo) ? d.weekTo : '', detFree: d.detFree != null ? num(d.detFree) : 2, detRate: d.detRate != null ? num(d.detRate) : 50, archive: weeks, ed: null, goalKind: d.goalKind,
 });
 export const calcWeek = (d) => H.withState(stateOf(d), () => { const r = H.calc(); r.loads = clone(d.loads); return r; });
-/* saved weeks + the one being filled in (when it is not saved yet) */
+/* the same dates are the same week (the same rule is in the Hub and in Dispatch) */
+export const sameWeek = (w, p) => (!!p.startDate && !!p.endDate && String(w.startDate || w.endDate || w.weekEndDate || '') === p.startDate && String(w.endDate || w.weekEndDate || '') === p.endDate) || (isISO(p.weekFrom) && isISO(p.weekTo) && w.weekFrom === p.weekFrom && w.weekTo === p.weekTo);
+const sameSums = (w, p) => ['totalGross', 'totalMiles', 'netProfit'].every((k) => Math.abs(num(w[k]) - num(p[k])) < 0.5);
+/* saved weeks + the one being filled in; a week changed after it was saved takes the place of the saved one, so it counts once */
 export function allWeeks(d, weeks) {
-  const p = calcWeek(d); if (!(num(p.totalGross) > 0)) return weeks.slice();
-  if (weeks.some((w) => String(w.startDate || '') === p.startDate && String(w.endDate || w.weekEndDate || '') === p.endDate && Math.abs(num(w.totalGross) - p.totalGross) < 0.5)) return weeks.slice();
-  p.db_id = 'live'; return [p, ...weeks];
+  const p = calcWeek(d); if (!(num(p.totalGross) > 0)) return weeks.slice(); p.weekFrom = d.weekFrom || ''; p.weekTo = d.weekTo || '';
+  if (weeks.some((w) => sameWeek(w, p) && sameSums(w, p))) return weeks.slice();
+  p.db_id = 'live'; return [p, ...weeks.filter((w) => !sameWeek(w, p))];
 }
+/* the week on the Week page is in the archive already: new loads belong to a new week */
+export const archived = (d, weeks) => isISO(d.weekFrom) && isISO(d.weekTo) && weeks.some((w) => w.db_id !== 'live' && sameWeek(w, { startDate: d.weekFrom, endDate: d.weekTo, weekFrom: d.weekFrom, weekTo: d.weekTo }));
 export const real = (d) => (d.loads || []).map((l, i) => ({ l, i })).filter((x) => !H.isBlankLoad(x.l));
 export const routeTxt = (l) => H.withState({}, () => H.loadLabel(l));
 export const weekName = (d) => (isISO(d.weekFrom) && isISO(d.weekTo) ? dm(d.weekFrom) + '–' + dm(d.weekTo) : (d.weekLabel || 'текущая'));

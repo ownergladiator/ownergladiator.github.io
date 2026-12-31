@@ -44,13 +44,15 @@ function statements(P, F) {
 }
 /* average of the last eight statements */
 function usual(P, F) { var L = statements(P, F).filter(function (x) { return x.kind === 'statement'; }).slice(-8), s = 0; L.forEach(function (x) { s += x.amount; }); return L.length ? r2(s / L.length) : 0; }
+/* a shop invoice that is not paid yet: the money is still here, so it is only shown as owed; a paid one counts on the day it was paid */
+function owed(F) { return ((F && F.docs) || []).filter(function (d) { return d.kind === 'invoice' && d.paid === false && num(d.amount) > 0; }).map(function (d) { return { id: 'ag:' + d.id, date: d.date, amount: r2(d.amount), title: d.title || '' }; }).sort(byDate); }
 /* own costs of the truck: shop invoices, expenses typed in Accounting, and truck purchases written here that have not got there yet */
 function truckCosts(D, P, F) {
   var skip = (P && P.skip) || [], how = (P && P.costs) || {}, seen = {}, out = [];
   ((F && F.docs) || []).forEach(function (d) {
-    if ((d.kind !== 'invoice' && d.kind !== 'expense') || !isISO(d.date) || !(num(d.amount) > 0)) return;
+    if ((d.kind !== 'invoice' && d.kind !== 'expense') || d.paid === false || !isISO(d.date) || !(num(d.amount) > 0)) return;
     var q = null; if (d.mg) { seen[d.mg] = 1; q = find(D.spends || [], d.mg); } if (!q) q = how['ag:' + d.id] || { acc: (P && P.payAcc) || null };
-    out.push({ acc: q.acc || null, via: q.via || null, id: 'ag:' + d.id, date: d.date, amount: r2(d.amount), title: d.title || '', cat: d.cat || '', off: skip.indexOf('ag:' + d.id) >= 0, src: 'ag', mg: d.mg || null });
+    out.push({ acc: q.acc || null, via: q.via || null, id: 'ag:' + d.id, date: isISO(d.paidOn) ? d.paidOn : d.date, amount: r2(d.amount), title: d.title || '', cat: d.cat || '', off: skip.indexOf('ag:' + d.id) >= 0, src: 'ag', mg: d.mg || null });
   });
   D.spends.forEach(function (s) { if (s.truck && !seen[s.id]) out.push({ id: s.id, date: s.date, amount: r2(s.amount), title: s.note || '', cat: '', off: false, src: 'my', acc: s.acc || null, via: s.via || null }); });
   return out.sort(byDate);
@@ -115,6 +117,21 @@ function cardInfo(D, P, F, s, id) {
 }
 
 /* ---------- bills ---------- */
+/* is this truck cost the payment for that bill? The same sum is not enough: tools for $577 are not the trailer payment of $577.
+   The words have to be about the same thing, or it is a truck / trailer payment by its category and the words do not say otherwise. */
+var ABOUT = [/трейлер|прицеп|trailer|gooseneck|гуснек/, /(^|[^a-zа-я])(трак|truck|пикап|pickup|(ram|ford)(?![a-z]))/, /страхов|insur/, /аренд|лизинг|lease|leasing|(^|[^a-zа-я])rent/, /(^|[^a-z])eld|logbook|логбук|samsara/, /парковк|parking|стоянк|(^|[^a-z])yard/];
+function about(s) { s = norm(s); return ABOUT.map(function (re) { return re.test(s); }); }
+var OTHER = /^(fuel|tires|equip|tolls|wash|maint|parts|phone|office|road)$/;
+/* marked: he has marked the bill as paid himself, so a cost of the same sum without a telling name is most likely the same payment */
+function fits(bill, c, marked) {
+  if (OTHER.test(c.cat)) return false; var a = about(bill.name), b = about(c.title), any = false, common = false; for (var i = 0; i < a.length; i++) { if (b[i]) any = true; if (a[i] && b[i]) common = true; }
+  if (common) return true; if (any && a.indexOf(true) >= 0) return false;
+  var w = norm(bill.name).split(/[^a-zа-я0-9]+/).filter(function (x) { return x.length > 3 && !/^(плат|оплат|paym|кред|loan|month)/.test(x); }), t = norm(c.title); if (w.some(function (x) { return t.indexOf(x.slice(0, 5)) >= 0; })) return true;
+  return !!marked || c.cat === 'pay' || (c.cat === 'ins' && a[2]);
+}
+function near(b, i, c) { return !c.off && Math.abs(c.amount - num(i.pay ? i.pay.amount : b.amount)) <= Math.max(1, num(b.amount) * 0.02) && c.date >= addDays(i.due, -25) && c.date <= addDays(i.due, 20); }
+/* costs of the same sum around the due day that are not taken for the payment by themselves: he says himself whether it is the one (P.link) */
+function maybe(D, P, F, i, used) { return i.doc || !i.truck ? [] : truckCosts(clean(D), P, F).filter(function (c) { return c.src === 'ag' && !(used || {})[c.id] && c.date >= startOf(P) && near(i.bill, i, c); }); }
 function dueIn(b, m) { var e = monthEnd(m), d = num(b.day); return !d || d > +e.slice(8) ? e : m + '-' + pad(d); }
 /* one bill in one month: need, when it is due and since when money is collected for it */
 function instances(D, P, F, upto, till) {
@@ -129,11 +146,12 @@ function instances(D, P, F, upto, till) {
     return { key: b.id + '|' + m, bill: b, name: b.name, month: m, due: dueIn(b, m), open: open, need: r2(p ? (p.need != null ? p.need : p.amount) : b.amount), pay: p, paid: !!p, truck: !!b.truck, have: 0, done: 0, sent: 0, tops: [], parts: [] };
   }
   /* a payment for the truck that is already in Accounting counts once: the document pays the bill */
-  var used = {};
+  var used = {}, link = (P && P.link) || {}, held = {}, TC = truckCosts(D, P, F); Object.keys(link).forEach(function (k) { if (link[k] !== '-') held[link[k]] = k; });
   out.filter(function (i) { return i.truck; }).sort(function (a, b) { return a.due < b.due ? -1 : 1; }).forEach(function (i) {
-    var hit = null; truckCosts(D, P, F).forEach(function (c) {
-      if (c.src !== 'ag' || c.off || used[c.id] || c.date < st || Math.abs(c.amount - num(i.pay ? i.pay.amount : i.bill.amount)) > Math.max(1, num(i.bill.amount) * 0.02)) return;
-      if (c.date < addDays(i.due, -25) || c.date > addDays(i.due, 20)) return;
+    var hit = null, say = link[i.key]; TC.forEach(function (c) {
+      if (c.src !== 'ag' || c.off || used[c.id] || c.date < st) return;
+      if (say && say !== '-') { if (c.id === say) hit = c; return; }
+      if (say === '-' || held[c.id] || !near(i.bill, i, c) || !fits(i.bill, c, !!i.pay)) return;
       if (!hit || Math.abs(days(c.date, i.due)) < Math.abs(days(hit.date, i.due))) hit = c;
     });
     if (hit) { used[hit.id] = 1; i.doc = hit; if (!i.pay) { i.paid = true; i.need = hit.amount; i.pay = { amount: hit.amount, date: hit.date, auto: true, acc: null }; } }
@@ -212,7 +230,7 @@ function state(D, P, F, tdIn) {
   return {
     today: td, before: before, start: st, cash: cash, aside: put, truck: res, free: free, next: next, days: n, perDay: n && free > 0 ? r2(free / n) : null,
     items: I, payouts: pays.filter(function (p) { return p.date <= td; }), future: future, expected: exp, waiting: before ? null : expected(D, P, F, addDays(td, -3), td)[0] || null, share: share, usual: usual(P, F),
-    lastPay: lastPay, spentSince: r2(lifeSince), lifeSince: freeAt == null ? null : r2(freeAt), costs: costs, empty: !got && !ev.some(function (e2) { return e2.o === 0 || e2.o === 1; })
+    lastPay: lastPay, spentSince: r2(lifeSince), lifeSince: freeAt == null ? null : r2(freeAt), costs: costs, owed: owed(F), used: used, empty: !got && !ev.some(function (e2) { return e2.o === 0 || e2.o === 1; })
   };
 }
 function clean(D) { D = D || {}; return { accounts: D.accounts || [], bills: D.bills || [], pays: D.pays || [], spends: D.spends || [], moves: D.moves || [], splits: D.splits || [] }; }
@@ -352,6 +370,6 @@ function parseSpends(text, td) {
 }
 
 G.MG2 = { START: START, CATS: CATS, num: num, r2: r2, norm: norm, iso: iso, parse: parse, today: today, isISO: isISO, addDays: addDays, days: days, monthOf: monthOf, addMonth: addMonth, monthEnd: monthEnd, dow: dow, startOf: startOf,
-  payday: payday, statements: statements, usual: usual, truckCosts: truckCosts, truckWeek: truckWeek, truckShare: truckShare, trips: trips, expected: expected, payouts: payouts, dueIn: dueIn, instances: instances, state: state, balances: balances,
+  payday: payday, statements: statements, usual: usual, truckCosts: truckCosts, owed: owed, maybe: maybe, fits: fits, truckWeek: truckWeek, truckShare: truckShare, trips: trips, expected: expected, payouts: payouts, dueIn: dueIn, instances: instances, state: state, balances: balances,
   periodSum: periodSum, tripPeriods: tripPeriods, months: months, cats: cats, guess: guess, parseSpend: parseSpend, parseSpends: parseSpends, find: find, clean: clean, lastAcc: lastAcc, needs: needs, splitAcc: splitAcc, cards: cards, cardInfo: cardInfo };
 })(typeof window !== 'undefined' ? window : globalThis);

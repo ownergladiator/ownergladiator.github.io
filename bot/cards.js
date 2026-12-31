@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { sel, one, ins, upd, del, say, editMsg, tg, esc, putFile, rmFile, newPath, claude, M_READ, aiTake, cfg, ctx } from './env.js';
-import { H, num, isISO, addDaysISO, daysBetween, usd, n0, dm, pl, getDraft, saveDraft, getWeeks, allWeeks, calcWeek, real, routeTxt, weekName, weekFit, findByNo, inArchive, deadheadFor, putLoad, undoLoad, fuelDup, fuelRow, sortFuel, evaluate, wEnd, localDT } from './week.js';
+import { H, num, isISO, addDaysISO, daysBetween, usd, n0, dm, pl, getDraft, saveDraft, getWeeks, allWeeks, calcWeek, real, routeTxt, weekName, weekFit, archived, findByNo, inArchive, deadheadFor, putLoad, undoLoad, fuelDup, fuelRow, sortFuel, evaluate, wEnd, localDT } from './week.js';
 import { place, miles, road, frost, toLine, nameOf, sample, tzOf, wall } from './geo.js';
 import { loadFile } from './files.js';
 import { mine, fromReceipt, spendUndo } from './money.js';
@@ -32,7 +32,7 @@ async function prepLoad(u, x) {
 }
 async function loadView(u, x) {
   const o = x.o, { d } = await getDraft(u.uid), weeks = await getWeeks(u.uid), hit = findByNo(d, o.loadNo), arch = hit ? null : inArchive(weeks, o.loadNo), fit = weekFit(d, o), miss = ['from', 'to', 'pickup', 'delivery', 'gross'].filter((k) => !o[k]);
-  return { d, weeks, hit, arch, fit, miss, simple: !hit && !arch && fit === 'now' && !miss.length && !o.un.length && x.place?.from && x.place?.to };
+  return { d, weeks, hit, arch, fit, miss, simple: !hit && !arch && fit === 'now' && !archived(d, weeks) && !miss.length && !o.un.length && x.place?.from && x.place?.to };
 }
 const when = (day, ap, till) => (day ? dm(day) + (ap ? ', ' + ap.slice(11) + (till ? '–' + till : '') : '') : '—');
 function loadLines(x, u) {
@@ -43,8 +43,11 @@ function loadLines(x, u) {
 }
 async function overWeight(u, w) {
   if (!(w > 0)) return ''; const r = (await one('wg_state', { user_id: u.uid, select: 'rig' }))?.rig; if (!r) return '';
-  const t = r.tare?.mode === 'cat' && num(r.tare.cat?.steer) ? num(r.tare.cat.steer) + num(r.tare.cat.drive) + num(r.tare.cat.trl) : num(r.tare?.est?.tf) + num(r.tare?.est?.tr) + num(r.tare?.est?.pin) + num(r.tare?.est?.trl), gc = num(r.lim?.gc); if (!t || !gc) return '';
-  const cap = gc - t; return w > cap ? `⚠️ Вес ${n0(w)} lb больше запаса до ${n0(gc)} lb общего веса: свободно около ${n0(cap)} lb` : '';
+  /* empty weights as Weight Gladiator counts them: est.trl is the whole trailer, the pin is a part of it; on a CAT ticket the pin sits on the truck's axles */
+  const T = r.tare || {}, c = T.cat || {}, e = T.est || {}, cat = T.mode === 'cat' && num(c.steer) > 0 && num(c.drive) > 0 && num(c.trl) > 0, pct = Math.min(60, num(c.pct));
+  const pin = cat ? Math.max(0, num(c.bob) > 0 ? num(c.steer) + num(c.drive) - num(c.bob) : (num(c.trl) * pct) / (100 - pct)) : 0, t = cat ? num(c.steer) + num(c.drive) + num(c.trl) : num(e.tf) + num(e.tr) + num(e.trl), trl = cat ? num(c.trl) + pin : num(e.trl), gc = num(r.lim?.gc), gv = num(r.trailer?.gv), W = [];
+  if (gv && trl && w > gv - trl) W.push(`Прицеп: свободно около ${n0(Math.max(0, gv - trl))} lb до GVWR ${n0(gv)}`); if (gc && t && w > gc - t) W.push(`общий вес: свободно около ${n0(Math.max(0, gc - t))} lb до ${n0(gc)}`);
+  return W.length ? `⚠️ Груз ${n0(w)} lb не проходит по весу. ${W.join('; ')}` : '';
 }
 
 async function render(u, c) {
@@ -54,6 +57,7 @@ async function render(u, c) {
     if (v.miss.length) W.push('⚠️ Не нашёл: ' + v.miss.map((k) => FIX[k]).join(', ')); const un = o.un.filter((k) => !v.miss.includes(k)); if (un.length) W.push('⚠️ Проверь: ' + un.map((k) => FIX[k]).join(', '));
     if (o.stops?.length) W.push(`🔀 Остановок ${o.stops.length}: ${esc(o.stops.join(' → '))}. Мили считаю от первой до последней`);
     const ow = await overWeight(u, num(o.weight)); if (ow) W.push(ow);
+    if (!v.hit && v.fit === 'now' && archived(v.d, v.weeks)) W.push(`Неделя ${weekName(v.d)} уже в архиве. Для новых грузов начни новую неделю в приложении`);
     if (v.arch) W.push(`⚠️ Груз с этим номером уже есть в закрытой неделе ${esc(v.arch.weekLabel || dm(wEnd(v.arch)))}`);
     let head = '📦 <b>Новый груз</b>', foot = `🗓 Неделя ${weekName(v.d)}`; const others = real(v.d);
     if (v.hit) {

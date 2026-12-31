@@ -759,6 +759,7 @@ input[type=datetime-local]{-webkit-appearance:none;appearance:none;text-align:le
 
       <!-- ============ WEEK ============ -->
       <section id="page-week" class="page active">
+        <div id="arc-bar" class="off-bar" role="status" hidden><span data-i18n="wk.arcBar"></span><span class="row wrap" style="gap:6px;margin-top:8px"><button class="btn sm need-write" data-act="archiveWeek" data-i18n="wk.arcUpd"></button><button class="btn sm need-write" data-act="newWeek" data-i18n="wk.new"></button></span></div>
         <div class="card" id="card-wk">
           <div class="fgrid">
             <div class="s2"><label data-i18n="wk.label"></label><input type="text" id="in-label" data-set="label" style="font-weight:700"></div>
@@ -984,22 +985,24 @@ input[type=datetime-local]{-webkit-appearance:none;appearance:none;text-align:le
             <div class="ch"><span class="ct b" data-i18n="wt.title"></span></div>
             <div class="cs" style="margin-bottom:12px" data-i18n="wt.desc"></div>
             <div class="fgrid">
-              <div class="s2"><label data-i18n="wt.limit"></label>
+              <div><label data-i18n="wt.limit"></label>
                 <select id="wt-sel"><option value="26000">26,000 lbs (Non-CDL)</option><option value="36000">36,000 lbs (CDL-A)</option><option value="40000">40,000 lbs (CDL heavy)</option></select>
               </div>
-              <div class="s2"><label class="g" data-i18n="wt.cargo"></label><input type="number" inputmode="numeric" id="wt-cargo" value="9500" style="font-weight:800;font-size:22px;color:var(--grn)"></div>
+              <div><label data-i18n="wt.tgv"></label><input type="number" inputmode="numeric" id="wt-tgv" value="12000"></div>
+              <div class="s2"><label class="g" data-i18n="wt.cargo"></label><input type="number" inputmode="numeric" id="wt-cargo" value="4500" style="font-weight:800;font-size:22px;color:var(--grn)"></div>
               <div><label data-i18n="wt.truck"></label><input type="number" inputmode="numeric" id="wt-truck" value="8800"></div>
               <div><label data-i18n="wt.trailer"></label><input type="number" inputmode="numeric" id="wt-trailer" value="7200"></div>
               <div><label data-i18n="wt.pin"></label><input type="number" inputmode="decimal" id="wt-pin" value="20"></div>
               <div><label data-i18n="wt.rawr"></label><input type="number" inputmode="numeric" id="wt-rawr" value="9750"></div>
             </div>
             </div><div class="dside" id="wt-out">
-            <div class="verdict g" id="wt-verdict"></div>
+            <div class="verdict g" id="wt-verdict" role="status" style="white-space:pre-line"></div>
             <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
               <div class="kpi"><div class="l" data-i18n="wt.gcw"></div><div class="v" id="wt-gcw">0</div><div class="s" id="wt-margin"></div></div>
               <div class="kpi"><div class="l" data-i18n="wt.maxpay"></div><div class="v g" id="wt-maxpay">0</div><div class="s"><span data-i18n="wt.empty"></span>: <span id="wt-empty"></span></div></div>
               <div class="kpi"><div class="l" data-i18n="wt.drive"></div><div class="v a" id="wt-axle">0</div><div class="s" id="wt-pinw"></div></div>
             </div>
+            <a class="btn sm" href="./weight/" style="margin-top:12px;text-decoration:none" data-i18n="wt.open"></a>
           </div></div>
           <div class="card" id="card-ow"><div class="ch" style="margin-bottom:6px"><span class="ct" data-i18n="ow.t"></span></div><div class="cs" data-i18n="ow.sub"></div><div class="ow-g"><div id="ow-in"></div><div id="ow-out" style="margin-top:14px"></div></div></div>
         </div>
@@ -1290,7 +1293,7 @@ input[type=datetime-local]{-webkit-appearance:none;appearance:none;text-align:le
    Setup
    ========================================================= */
 /* Connection settings live in window.HS_CONFIG at the top of the file */
-var APP_VER='9.1';
+var APP_VER='9.2';
 var CFG=window.HS_CONFIG||{};
 var SUPABASE_URL=String(CFG.SUPABASE_URL||'').trim().replace(/\/+$/,'');
 var SUPABASE_KEY=String(CFG.SUPABASE_KEY||'').trim();
@@ -1360,7 +1363,7 @@ var DICT=[
 ['menu.admin','Админ: открыть профиль','Admin: open profile'],['menu.backup','Скачать бэкап (JSON)','Download backup (JSON)'],['menu.import','📥 Перенести недели со старого сайта','📥 Import weeks from the old site'],['imp.title','Перенос со старого сайта','Import from the old site'],['imp.desc','Войдите почтой и паролем от СТАРОГО сайта. Недели скопируются сюда, на старом сайте ничего не изменится.','Sign in with your OLD site email and password. Your weeks are copied here; nothing changes on the old site.'],['imp.email','Почта на старом сайте','Old site email'],['imp.pass','Пароль от старого сайта','Old site password'],['imp.adv','Адрес старой базы (менять не нужно)','Old database address (no need to change)'],['imp.find','🔎 Найти мои недели','🔎 Find my weeks'],['imp.busy','⏳ Подключаюсь к старой базе…','⏳ Connecting to the old database…'],['imp.found','Найдено недель в архиве: {n}','Archived weeks found: {n}'],['imp.loads','грузов: {n}','loads: {n}'],['imp.empty','У этого аккаунта на старом сайте нет сохранённых недель.','This account has no saved weeks on the old site.'],['imp.dup','уже есть здесь','already here'],['imp.draftT','Незакрытая неделя','Open week'],['imp.draft','«{l}», грузов: {n}. Станет текущей неделей здесь.','“{l}”, loads: {n}. Becomes the current week here.'],['imp.draftWarn','Здесь уже есть данные текущей недели — они заменятся.','This site already has current-week data — it will be replaced.'],['imp.run','📥 Перенести выбранное','📥 Import selected'],['imp.none','Ничего не выбрано','Nothing selected'],['imp.done','✅ Перенесено недель: {n}','✅ Weeks imported: {n}'],['imp.doneDraft','✅ Незакрытая неделя перенесена','✅ Open week imported'],['imp.badLogin','Неверная почта или пароль от старого сайта.','Wrong email or password for the old site.'],['imp.unconf','Почта на старом сайте не подтверждена.','This email is not confirmed on the old site.'],['imp.net','Не удалось связаться со старой базой. Проверьте интернет. Если старым сайтом давно не пользовались, его проект Supabase мог уснуть — включите его в панели Supabase и попробуйте снова.','Could not reach the old database. Check your connection. If the old site has not been used for a while, its Supabase project may be paused — resume it in the Supabase dashboard and try again.'],['imp.same','Это адрес новой базы. Укажите адрес старой.','That is the new database. Enter the old one.'],['imp.badCfg','Проверьте адрес и ключ старой базы.','Check the old database address and key.'],['menu.logout','Выйти','Sign out'],
 ['ro.banner','Вы смотрите чужой профиль: только чтение, изменения не сохраняются.','You are viewing another profile: read-only, changes are not saved.'],
 ['wk.label','Название недели / период','Week name / period'],['wk.archive','Завершить и в архив','Finish and archive'],['wk.new','Новая неделя','New week'],['wk.evalBtn','Проверить груз','Check a load'],
-['wk.defLabel','Неделя от {d}','Week of {d}'],['wk.rangeLabel','Неделя {a}–{b}','Week {a}–{b}'],['wk.from','Неделя с','Week from'],['wk.to','по','to'],['wk.dSet','📅 {n} дн.: {a} – {b}. По этим датам неделя попадёт в нужный месяц, «Итоги» и «Отчёты».','📅 {n} days: {a} – {b}. These dates put the week into the right month, Summary and Reports.'],['wk.dOut','⚠️ грузов вне этих дат: {n}','⚠️ loads outside these dates: {n}'],['wk.dLoadsHint','Даты не выбраны — неделя возьмёт даты грузов: {a} – {b}.','No dates picked — the week uses its load dates: {a} – {b}.'],['wk.dNone','Даты не выбраны — неделя возьмёт их из дат грузов.','No dates picked — the week will use its load dates.'],['wk.dThis','Эта неделя','This week'],['wk.dLoads','По грузам','From loads'],['wk.dNoLoads','В грузах пока нет дат','Loads have no dates yet'],['ar.dates','Даты недели','Week dates'],['ar.datesSave','Сохранить даты','Save dates'],['ar.datesOk','Даты недели обновлены','Week dates updated'],['ar.datesBad','Выберите обе даты','Pick both dates'],['ar.dManual','заданы вручную','set by hand'],['ar.dLoads','взяты из дат грузов','taken from load dates'],['wk.confirmNew','Начать новую неделю? Грузы и чеки очистятся, рейс и настройки по умолчанию сохранятся.','Start a new week? Loads and receipts will be cleared; the trip and your defaults stay.'],['wk.confirmArch','Сохранить неделю «{n}» в архив?','Save week «{n}» to the archive?'],
+['wk.defLabel','Неделя от {d}','Week of {d}'],['wk.rangeLabel','Неделя {a}–{b}','Week {a}–{b}'],['wk.from','Неделя с','Week from'],['wk.to','по','to'],['wk.dSet','📅 {n} дн.: {a} – {b}. По этим датам неделя попадёт в нужный месяц, «Итоги» и «Отчёты».','📅 {n} days: {a} – {b}. These dates put the week into the right month, Summary and Reports.'],['wk.dOut','⚠️ грузов вне этих дат: {n}','⚠️ loads outside these dates: {n}'],['wk.dLoadsHint','Даты не выбраны — неделя возьмёт даты грузов: {a} – {b}.','No dates picked — the week uses its load dates: {a} – {b}.'],['wk.dNone','Даты не выбраны — неделя возьмёт их из дат грузов.','No dates picked — the week will use its load dates.'],['wk.dThis','Эта неделя','This week'],['wk.dLoads','По грузам','From loads'],['wk.dNoLoads','В грузах пока нет дат','Loads have no dates yet'],['ar.dates','Даты недели','Week dates'],['ar.datesSave','Сохранить даты','Save dates'],['ar.datesOk','Даты недели обновлены','Week dates updated'],['ar.datesBad','Выберите обе даты','Pick both dates'],['ar.dManual','заданы вручную','set by hand'],['ar.dLoads','взяты из дат грузов','taken from load dates'],['wk.confirmUpd','Эта неделя уже в архиве. Обновить её тем, что сейчас на экране?','This week is already in the archive. Update it with what is on the screen now?'],['wk.arcBar','Эта неделя уже в архиве. Если правишь её здесь, обнови архив. Новые грузы вноси в новую неделю.','This week is already in the archive. If you change it here, update the archive. Put new loads into a new week.'],['wk.arcUpd','Обновить архив','Update the archive'],['wk.confirmNew','Начать новую неделю? Грузы и чеки очистятся, рейс и настройки по умолчанию сохранятся.','Start a new week? Loads and receipts will be cleared; the trip and your defaults stay.'],['wk.confirmArch','Сохранить неделю «{n}» в архив?','Save week «{n}» to the archive?'],
 ['role.owner','Овнер-оператор','Owner-operator'],['role.driver','Водитель на %','Driver on %'],['tag.owner','Owner-Op','Owner-Op'],['tag.driver','Driver %','Driver %'],
 ['h.net.o','Чистая прибыль','Net profit'],['h.net.d','Чистыми на руки','Take-home pay'],['h.vs','к прошлой неделе','vs last week'],['h.m.o','маржа','margin'],['h.m.d','доля от Gross','of gross'],['h.per','в день','per day'],
 ['k.gross','Gross','Gross'],['k.exp','Расходы','Expenses'],['k.earned','Начислено по %','Earned by %'],['k.deduct','Вычеты: {a}','Deductions: {a}'],['k.netrpm','Net / миля','Net / mile'],['k.rpm','Gross RPM','Gross RPM'],['k.loaded','Loaded: {v}','Loaded: {v}'],
@@ -1402,8 +1405,8 @@ var DICT=[
 ['tl.pct','Комиссия, %','Fee, %'],['tl.other','Прочее, $/mi','Other, $/mi'],['tl.mpg','MPG','MPG'],['tl.fuel','Дизель, $/gal','Diesel, $/gal'],['tl.drvPct','Ваш %','Your %'],['tl.drvExp','Расходы на груз, $','Load expenses, $'],
 ['tl.net','Чистыми','Net'],['tl.allrpm','All-miles RPM','All-miles RPM'],['tl.netrpm','Net RPM','Net RPM'],['tl.book','+ Добавить в журнал недели','+ Add to this week'],['tl.good','🟢 ОТЛИЧНЫЙ ГРУЗ','🟢 GREAT LOAD'],['tl.ok','🟡 ПРОХОДНОЙ ГРУЗ','🟡 DECENT LOAD'],['tl.bad','🔴 СЛАБЫЙ ГРУЗ','🔴 WEAK LOAD'],
 ['tl.minRate','Просите минимум','Ask for at least'],['tl.minSub','чтобы выйти на цель Net RPM, это {r}/mi по Loaded','to hit your Net RPM target, that is {r}/mi loaded'],['tl.booked','Груз добавлен в журнал недели','Load added to this week'],['tl.day','{a} / день','{a} / day'],['tl.rate','Ставка {p}%: {a}','Rate {p}%: {a}'],['tl.fuelOut','Топливо: {a}','Fuel: {a}'],
-['wt.title','Вес сцепки и ось','Weight and axle'],['wt.desc','Запас до лимита и нагрузка на заднюю ось пикапа.','Margin to the limit and load on the pickup drive axle.'],['wt.limit','Лимит GCWR','GCWR limit'],['wt.cargo','Вес груза, lbs','Cargo weight, lbs'],['wt.truck','Трак с топливом, lbs','Truck with fuel, lbs'],['wt.trailer','Пустой прицеп, lbs','Empty trailer, lbs'],['wt.pin','Доля веса на шар, %','Pin weight, %'],['wt.rawr','Лимит задней оси (RAWR), lbs','Rear axle limit (RAWR), lbs'],
-['wt.ok','✅ ВЕС В НОРМЕ: {a} / {b} lbs (запас {c})','✅ WITHIN LIMIT: {a} / {b} lbs ({c} spare)'],['wt.over','🚨 ПЕРЕГРУЗ {c} lbs ({a} / {b})','🚨 OVERWEIGHT by {c} lbs ({a} / {b})'],['wt.axle','⚠️ Общий вес в норме, но задняя ось перегружена ({a} > {b}). Сдвиньте груз назад.','⚠️ Total is fine, but the drive axle is overloaded ({a} > {b}). Shift cargo rearward.'],
+['wt.title','Вес сцепки и ось','Weight and axle'],['wt.desc','Проверяет общий вес сцепки, вес гружёного прицепа и примерную нагрузку на заднюю ось пикапа.','Checks the gross weight, the loaded trailer and the approximate load on the pickup drive axle.'],['wt.limit','Лимит GCWR','GCWR limit'],['wt.tgv','GVWR прицепа, lbs','Trailer GVWR, lbs'],['wt.open','⚖️ Точно по осям и расстановке: Weight Gladiator','⚖️ Every axle and cargo placement: Weight Gladiator'],['wt.overT','🚨 ПРИЦЕП ПЕРЕГРУЖЕН на {c} lbs: {a} при GVWR {b}. Расстановка не поможет, нужно снять груз.','🚨 TRAILER OVERWEIGHT by {c} lbs: {a} with GVWR {b}. Moving the cargo will not help, take some off.'],['wt.noT','⚠️ Впиши GVWR прицепа с таблички. Без него проверен только общий вес: {a} / {b} lbs.','⚠️ Enter the trailer GVWR from its plate. Without it only the gross weight is checked: {a} / {b} lbs.'],['wt.byT','упирается в прицеп','limited by the trailer'],['wt.byG','упирается в общий вес','limited by the gross weight'],['wt.cargo','Вес груза, lbs','Cargo weight, lbs'],['wt.truck','Трак с топливом, lbs','Truck with fuel, lbs'],['wt.trailer','Пустой прицеп, lbs','Empty trailer, lbs'],['wt.pin','Доля веса на шар, %','Pin weight, %'],['wt.rawr','Лимит задней оси (RAWR), lbs','Rear axle limit (RAWR), lbs'],
+['wt.ok','✅ В НОРМЕ. Общий вес {a} / {b}, прицеп {d} / {e} lbs. Можно добавить ещё {c}.','✅ WITHIN LIMITS. Gross {a} / {b}, trailer {d} / {e} lbs. Room for {c} more.'],['wt.over','🚨 ОБЩИЙ ВЕС: перегруз {c} lbs ({a} / {b})','🚨 GROSS WEIGHT: over by {c} lbs ({a} / {b})'],['wt.axle','⚠️ Общий вес и прицеп в норме, но задняя ось перегружена ({a} > {b}). Сдвиньте груз назад.','⚠️ Gross and trailer are fine, but the drive axle is overloaded ({a} > {b}). Shift cargo rearward.'],
 ['wt.gcw','Общий вес','Gross weight'],['wt.maxpay','Макс. груз','Max payload'],['wt.drive','Задняя ось','Drive axle'],['wt.pinw','На шар: ~{a} lbs','On pin: ~{a} lbs'],['wt.empty','Пустая сцепка','Empty combo'],['wt.spare','Запас: +{a}','Spare: +{a}'],['wt.overS','Перегруз: {a}','Over: {a}'],
 ['ar.title','Архив недель','Weeks archive'],['ar.edit','✏️ Изменить','✏️ Edit'],['ar.edited','✏️ Неделя изменена {d}','✏️ Week edited {d}'],
 ['ed.title','Правка из архива','Editing from archive'],['ed.save','Сохранить','Save'],['ed.cancel','Отмена','Cancel'],
@@ -1726,10 +1729,10 @@ function draftObj(){
   defaultTemplate:S.template||null,mpg:S.mpg,dieselPrice:S.diesel,taxPct:S.taxPct,perDiem:S.perDiem,goal:num(S.goal)||10000,goalKind:S.goalKind||'month',goals:S.goals||{},goalFrom:S.goalFrom||'',goalTo:S.goalTo||'',
   loads:S.loads.map(function(l){return{pickup:l.pickup,delivery:l.delivery,route:l.route,miles:num(l.miles),deadhead:num(l.deadhead),gross:num(l.gross),fromText:l.fromText,toText:l.toText,fromGeo:l.fromGeo,toGeo:l.toGeo,broker:l.broker,loadNo:l.loadNo||'',weight:num(l.weight),det:detOut(l),unpaid:!!l.unpaid,partials:ptList(l).map(ptOut)};}),
   fuelLogs:S.fuel.map(fuelOut),
-  expenses:S.exps.map(function(e){return{name:e.name,type:e.type,val:num(e.val)};}),
+  expenses:S.exps.map(function(e){return{name:e.name,type:e.type,val:num(e.val),k:e.k};}),
   incomes:S.incs.map(incOut),
   detFree:num(S.detFree),detRate:num(S.detRate),recOk:S.recOk||{},own:S.ownSet?S.own:null,
-  extras:S.extras.map(function(x){return{name:x.name,amt:num(x.amt),date:x.date};}),updatedAt:Date.now()};
+  extras:S.extras.map(function(x){return{name:x.name,amt:num(x.amt),date:x.date,k:x.k};}),updatedAt:Date.now()};
 }
 /* the header ⟳ button: send a pending cloud save first, then reload the page (newest app version + fresh data) */
 function flushSave(){
@@ -1777,18 +1780,20 @@ var MG_KEY={
  incomes:function(e){return e.ref?'x:'+e.ref:'i:'+String(e.name||'').trim().toLowerCase();},
  extras:function(e){return'x:'+[e.date,String(e.name||'').trim().toLowerCase()].join('|');}
 };
-/* pairs of the same item in two lists: equal ones first, then by key */
+/* a row added by hand has its own id (k): with two ids only the id decides, so two different "Parking" stay two; a row without it goes by its key */
+function mgSame(key,x,y){if(x.k&&y.k)return x.k===y.k;var a=key(x);return!!a&&a===key(y);}
+/* pairs of the same item in two lists: equal ones first, then by id or key */
 function mgPairs(a,b,key){
  var A=a.map(function(){return-1;}),used={},i,j;
  for(i=0;i<a.length;i++)for(j=0;j<b.length;j++)if(!used[j]&&mgEq(a[i],b[j])){A[i]=j;used[j]=1;break;}
- for(i=0;i<a.length;i++){if(A[i]>=0)continue;var k=key(a[i]);if(!k)continue;for(j=0;j<b.length;j++)if(!used[j]&&key(b[j])===k){A[i]=j;used[j]=1;break;}}
+ for(i=0;i<a.length;i++){if(A[i]>=0)continue;for(j=0;j<b.length;j++)if(!used[j]&&mgSame(key,a[i],b[j])){A[i]=j;used[j]=1;break;}}
  return A;
 }
 function mgList(base,mine,theirs,name){
  var key=MG_KEY[name],bm=mgPairs(base,mine,key),bt=mgPairs(base,theirs,key),mb=mine.map(function(){return-1;}),tb=theirs.map(function(){return-1;}),out=[],i;
  bm.forEach(function(m,b){if(m>=0)mb[m]=b;});bt.forEach(function(t,b){if(t>=0)tb[t]=b;});
  var freshT=theirs.map(function(x,t){return t;}).filter(function(t){return tb[t]<0;}),twin={};
- mine.forEach(function(x,m){if(mb[m]>=0)return;var k=key(x);if(!k)return;for(var q=0;q<freshT.length;q++){if(key(theirs[freshT[q]])===k){twin[m]=freshT[q];freshT.splice(q,1);break;}}});
+ mine.forEach(function(x,m){if(mb[m]>=0)return;for(var q=0;q<freshT.length;q++){if(mgSame(key,x,theirs[freshT[q]])){twin[m]=freshT[q];freshT.splice(q,1);break;}}});
  for(i=0;i<mine.length;i++){
   var b=mb[i];
   if(b<0){out.push(twin[i]!=null?mgObj({},mine[i],theirs[twin[i]]):mine[i]);continue;}
@@ -1827,7 +1832,7 @@ function applyMerged(d){
  if(S.ed){applyExtraKeys(d);S.ed.stash=pickWeek(d);edPersist();}else applyDraft(d);
  SafeStorage.set(draftKey(),JSON.stringify(d));renderStatic();
 }
-function applyExtraKeys(d){S.tripsEnded=endedClean(d.tripsEnded);S.recOk=d.recOk&&typeof d.recOk==='object'?d.recOk:{};if(Array.isArray(d.extras))S.extras=d.extras.map(function(x){return{id:uid(),name:String(x.name||''),amt:num(x.amt),date:isISO(x.date)?x.date:todayISO()};});}
+function applyExtraKeys(d){S.tripsEnded=endedClean(d.tripsEnded);S.recOk=d.recOk&&typeof d.recOk==='object'?d.recOk:{};if(Array.isArray(d.extras))S.extras=d.extras.map(function(x){return{id:uid(),k:x.k,name:String(x.name||''),amt:num(x.amt),date:isISO(x.date)?x.date:todayISO()};});}
 var putChain=Promise.resolve();
 function cloudPut(){var p=putChain.then(cloudPut1,cloudPut1);putChain=p.catch(function(){});return p;}
 async function cloudPut1(){
@@ -1890,7 +1895,7 @@ function applyDraft(d){
  if(Array.isArray(d.expenses)&&d.expenses.length)S.exps=d.expenses.map(function(e){return newExp(e);});
  S.incs=Array.isArray(d.incomes)?d.incomes.map(function(e){return newInc(e);}):[];
  /* extra expenses for the Summary tab (truck payment, service…) live in the same cloud draft */
- if(Array.isArray(d.extras))S.extras=d.extras.map(function(x){return{id:uid(),name:String(x.name||''),amt:num(x.amt),date:/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''))?x.date:todayISO()};});
+ if(Array.isArray(d.extras))S.extras=d.extras.map(function(x){return{id:uid(),k:x.k,name:String(x.name||''),amt:num(x.amt),date:/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''))?x.date:todayISO()};});
 }
 function loadTemplate(){var raw=SafeStorage.get(tplKey());if(raw){try{S.template=JSON.parse(raw);}catch(e){}}}
 function resetWeek(carryStart){
@@ -2090,8 +2095,9 @@ function incCard(e){
 }
 function renderIncs(){$('#inc-list').innerHTML=S.incs.length?S.incs.map(incCard).join(''):'<div class="inc-empty">'+esc(t('in.none'))+'</div>';}
 
+function arcBar(){var e=$('#arc-bar');if(e)e.hidden=!!S.ro||!arcTwin();}
 function refresh(){
- var R=LAST=calc();var isD=S.role==='driver';
+ var R=LAST=calc();arcBar();var isD=S.role==='driver';
  renderWeekDates(false);
  // exp sums
  S.exps.forEach(function(e){var c=$('[data-list="exps"][data-id="'+e.id+'"] [data-sum]');if(c)c.textContent=money(e._sum||0);});
@@ -2328,16 +2334,34 @@ function syncEval(){
  evCostUI();evDefaultTarget();
  evSyncUI();
 }
+/* the rig he typed is remembered on this device; the first time it is taken from Weight Gladiator, so that both apps count the same truck and trailer */
+var WT_KEYS=['sel','truck','trailer','pin','rawr','tgv'],WTR=0;
+function wtSet(o){WT_KEYS.forEach(function(k){var e=$('#wt-'+k);if(!e||o[k]==null||o[k]==='')return;if(e.tagName==='SELECT'&&![].some.call(e.options,function(x){return x.value===String(o[k]);}))return;e.value=o[k];});}
+function wtSave(){var o={};WT_KEYS.forEach(function(k){o[k]=$('#wt-'+k).value;});SafeStorage.set('hs_wt',JSON.stringify(o));}
+async function wtRig(){
+ if(WTR||SafeStorage.get('hs_wt')||!sb||!S.user)return;WTR=1;
+ try{var q=await sb.from('wg_state').select('rig').eq('user_id',S.user.id).maybeSingle();if(q.error){WTR=0;return;}
+  var r=q.data&&q.data.rig,T=r&&r.tare,c=T&&T.cat,o={};if(!r||!T||SafeStorage.get('hs_wt'))return;
+  if(T.mode==='cat'&&num(c.steer)>0&&num(c.drive)>0&&num(c.trl)>0){var pct=Math.min(60,num(c.pct)),P=Math.max(0,num(c.bob)>0?num(c.steer)+num(c.drive)-num(c.bob):num(c.trl)*pct/(100-pct));o.truck=Math.round(num(c.steer)+num(c.drive)-P);o.trailer=Math.round(num(c.trl)+P);}
+  else if(T.est&&num(T.est.trl)>0){o.truck=Math.round(num(T.est.tf)+num(T.est.tr));o.trailer=Math.round(num(T.est.trl));}
+  if(r.trailer&&num(r.trailer.gv)>0)o.tgv=num(r.trailer.gv);if(r.lim&&num(r.lim.gc)>0)o.sel=num(r.lim.gc);if(r.truck&&num(r.truck.rg)>0)o.rawr=num(r.truck.rg);
+  wtSet(o);runWeight();
+ }catch(e){WTR=0;}
+}
+/* the loaded trailer counts together with the part of it that sits on the ball, as its GVWR does */
 function runWeight(){
- var max=num($('#wt-sel').value)||26000,cargo=num($('#wt-cargo').value),truck=num($('#wt-truck').value),trailer=num($('#wt-trailer').value),pin=num($('#wt-pin').value)||20,rawr=num($('#wt-rawr').value)||9750;
- var empty=truck+trailer,gcw=empty+cargo,maxPay=Math.max(0,max-empty),diff=max-gcw,pinW=(trailer+cargo)*pin/100,axle=truck*0.42+pinW;
- $('#wt-gcw').textContent=f0(gcw);$('#wt-maxpay').textContent=f0(maxPay);$('#wt-empty').textContent=f0(empty);
+ var max=num($('#wt-sel').value)||26000,tgv=num($('#wt-tgv').value),cargo=num($('#wt-cargo').value),truck=num($('#wt-truck').value),trailer=num($('#wt-trailer').value),pin=num($('#wt-pin').value)||20,rawr=num($('#wt-rawr').value)||9750;
+ var empty=truck+trailer,gcw=empty+cargo,trl=trailer+cargo,byT=tgv>0&&tgv-trailer<max-empty,maxPay=Math.max(0,byT?tgv-trailer:max-empty),diff=max-gcw,pinW=trl*pin/100,axle=truck*0.42+pinW,bad=[];
+ $('#wt-gcw').textContent=f0(gcw);$('#wt-maxpay').textContent=f0(maxPay);$('#wt-empty').textContent=f0(empty)+(tgv>0?' · '+t(byT?'wt.byT':'wt.byG'):'');
  $('#wt-margin').textContent=diff>=0?t('wt.spare',{a:f0(diff)}):t('wt.overS',{a:f0(-diff)});
  $('#wt-axle').textContent='~'+f0(axle);$('#wt-pinw').textContent=t('wt.pinw',{a:f0(pinW)});
  var v=$('#wt-verdict');
- if(gcw>max){v.className='verdict r';v.textContent=t('wt.over',{a:f0(gcw),b:f0(max),c:f0(gcw-max)});}
+ if(gcw>max)bad.push(t('wt.over',{a:f0(gcw),b:f0(max),c:f0(gcw-max)}));
+ if(tgv>0&&trl>tgv)bad.push(t('wt.overT',{a:f0(trl),b:f0(tgv),c:f0(trl-tgv)}));
+ if(bad.length){v.className='verdict r';v.textContent=bad.join('\n');}
+ else if(!(tgv>0)){v.className='verdict y';v.textContent=t('wt.noT',{a:f0(gcw),b:f0(max)});}
  else if(axle>rawr){v.className='verdict y';v.textContent=t('wt.axle',{a:f0(axle),b:f0(rawr)});}
- else{v.className='verdict g';v.textContent=t('wt.ok',{a:f0(gcw),b:f0(max),c:f0(diff)});}
+ else{v.className='verdict g';v.textContent=t('wt.ok',{a:f0(gcw),b:f0(max),c:f0(maxPay-cargo),d:f0(trl),e:f0(tgv)});}
 }
 
 /* =========================================================
@@ -2484,10 +2508,13 @@ async function archiveWeek(){
  if(!sb||!S.user)return toast(t('t.login'));
  if(navigator.onLine===false)return toast(t('of.arch'),4500);
  await pullDraft(true);
- if(!confirm(t('wk.confirmArch',{n:S.label||'Week'})))return;
- var r=await sb.from('weekly_reports').insert([weekRow(weekPayload())]);
+ var tw=arcTwin();
+ if(!confirm(t(tw?'wk.confirmUpd':'wk.confirmArch',{n:S.label||'Week'})))return;
+ /* the same dates are in the archive already: that week is brought up to date, a second one is not added */
+ var d=weekPayload(),r;if(tw){Object.keys(tw).forEach(function(k){if(d[k]===undefined&&k!=='db_id'&&k!=='weekEndDate'&&k.charAt(0)!=='_')d[k]=tw[k];});d.editedAt=new Date().toISOString();r=await sb.from('weekly_reports').update(weekRow(d)).eq('id',tw.db_id).select('id');}
+ if(!tw||(!r.error&&!(r.data&&r.data.length)))r=await sb.from('weekly_reports').insert([weekRow(d)]);
  if(r.error)return toast(t('t.err',{e:r.error.message}),4000);
- toast(t('t.archived'));await loadArchive();
+ toast(t(tw?'ed.saved':'t.archived'));await loadArchive();arcBar();
  if(confirm(t('wk.confirmNew'))){resetWeek(true);renderStatic();queueSave();}else go('archive');
 }
 
@@ -2569,8 +2596,10 @@ async function edSave(){
   if(r.error)throw r.error;
   if(!r.data||!r.data.length){/* the week was deleted meanwhile: save it as a new one */
    var ins=await sb.from('weekly_reports').insert([row]).select('id');if(ins.error)throw ins.error;id=ins.data&&ins.data[0]?ins.data[0].id:id;}
+  /* the same week may still be open on the Week page: it gets the edited version too, otherwise the older one would count */
+  if(S.ed.stash&&sameWeek(d,{startDate:S.ed.stash.weekFrom,endDate:S.ed.stash.weekTo,weekFrom:S.ed.stash.weekFrom,weekTo:S.ed.stash.weekTo}))S.ed.stash=pickWeek(draftObj());
   edExit();toast(t('ed.saved'),3000);
-  await loadArchive();
+  await loadArchive();arcBar();
   var ni=S.archive.findIndex(function(z){return z.db_id===id;});S.archSel=ni>=0?ni:null;fillArchiveControls();go('archive');
  }catch(e){toast(t('t.err',{e:(e&&e.message)||e}),4500);}
  finally{btns.forEach(function(b){b.disabled=false;});}
@@ -3289,15 +3318,21 @@ function tripsAll(){
  return out;
 }
 /* Summary, Trip period: the week being filled in counts too (as in Dispatch Gladiator) while it has numbers,
-   belongs to a trip and is not a copy of a week that was just archived. Not while an archived week is being edited. */
+   belongs to a trip and is not a copy of a week that was just archived. Not while an archived week is being edited.
+   A week with the same dates is the same week: when it was changed after archiving, the changed one takes the place of the archived one. */
+function sameWeek(w,p){return!!p.startDate&&!!p.endDate&&((wStart(w)===String(p.startDate)&&wEnd(w)===String(p.endDate))||(!!p.weekFrom&&!!p.weekTo&&w.weekFrom===p.weekFrom&&w.weekTo===p.weekTo));}
+function sameSums(w,p){return Math.abs(num(w.totalGross)-num(p.totalGross))<0.5&&Math.abs(num(w.totalMiles)-num(p.totalMiles))<0.5&&Math.abs(num(w.netProfit)-num(p.netProfit))<0.5;}
+/* the archived copy of the week that is still open on the Week page */
+function arcTwin(){if(S.ed||!S.archive.length)return null;var L=LAST||{},p=S.wFrom&&S.wTo?{startDate:S.wFrom,endDate:S.wTo,weekFrom:S.wFrom,weekTo:S.wTo}:num(L.totalGross)>0?{startDate:L.startDate,endDate:L.endDate}:null;return p&& S.archive.find(function(w){return sameWeek(w,p);})||null;}
 function smLive(){
  if(S.ed||!tripKey(S.trip))return null;
  var p=weekPayload();if(!(num(p.totalGross)>0||num(p.totalMiles)>0||num(p.fuelCost)>0))return null;
- if(S.archive.some(function(w){return wStart(w)===String(p.startDate||'')&&wEnd(w)===String(p.endDate||'')&&Math.abs(num(w.totalGross)-num(p.totalGross))<0.5&&Math.abs(num(w.totalMiles)-num(p.totalMiles))<0.5;}))return null;
+ if(S.archive.some(function(w){return sameWeek(w,p)&&sameSums(w,p);}))return null;
  p.db_id='live';p.live=true;p.weekEndDate=p.endDate;return p;
 }
 function smTripsAll(){
  var L=tripsAll(),lv=smLive();if(!lv)return L;
+ L.forEach(function(x){x.weeks=x.weeks.filter(function(w){return!sameWeek(w,lv);});});L=L.filter(function(x){return x.weeks.length;});L.forEach(function(x){var q=rawRange(x.weeks);x.a=q.a||'';x.b=q.b||'';});
  var k=tripKey(lv.tripName),T=L.filter(function(x){return x.k===k;})[0];
  if(!T){T={k:k,name:tripNorm(lv.tripName),weeks:[]};L.push(T);}
  T.weeks=[lv].concat(T.weeks);T.live=lv;var r=rawRange(T.weeks);T.a=r.a||'';T.b=r.b||'';
@@ -3402,7 +3437,7 @@ function fillTripSel(){
  var eo=!S.ed&&tripEndedOn(S.trip),be=$('#btn-trip-end'),st=$('#wk-trip-st');
  if(be)be.hidden=!k||!!S.ed||!!eo||!!S.ro;
  if(st){st.hidden=!eo;if(eo)$('#wk-trip-stt').textContent=t('tp.endedOn',{d:dShort(eo)});}
- var hn=$('#wk-trip-n');if(hn){var n=k&&!S.ed?S.archive.filter(function(w){return tripKey(w.tripName)===k;}).length:-1;hn.textContent=n>=0?t('tp.wkN',{n:n+1}):'';}
+ var hn=$('#wk-trip-n');if(hn){var tw=arcTwin(),n=k&&!S.ed?S.archive.filter(function(w){return tripKey(w.tripName)===k&&w!==tw;}).length:-1;hn.textContent=n>=0?t('tp.wkN',{n:n+1}):'';}
 }
 function weekTripSet(v){
  if(!guardWrite()){fillTripSel();return;}
@@ -3523,7 +3558,7 @@ function smGoal(c){
   var a=S.goalFrom,b=S.goalTo;
   if(!isISO(a)||!isISO(b)||b<a)txt=t('sm.goalCNo');
   else{var ws=S.archive.filter(function(w){var e=wEnd(w);return e&&e>=a&&e<=b;}),lv=null,p=S.ed?null:weekPayload();
-   if(p&&(num(p.totalGross)>0||num(p.totalMiles)>0)&&p.endDate&&p.endDate>=a&&p.endDate<=b&&!ws.some(function(w){return wStart(w)===String(p.startDate||'')&&wEnd(w)===p.endDate&&Math.abs(num(w.totalGross)-num(p.totalGross))<0.5;})){p.db_id='live';p.live=true;p.weekEndDate=p.endDate;lv=p;ws=[p].concat(ws);}
+   if(p&&(num(p.totalGross)>0||num(p.totalMiles)>0)&&p.endDate&&p.endDate>=a&&p.endDate<=b&&!ws.some(function(w){return sameWeek(w,p)&&sameSums(w,p);})){p.db_id='live';p.live=true;p.weekEndDate=p.endDate;lv=p;ws=[p].concat(ws.filter(function(w){return!sameWeek(w,p);}));}
    var N=smWithX(smAgg(ws.map(smWeek)),smXtSum({a:a,b:b})).N,td=todayISO();pct=N/g*100;
    txt=t('sm.goalC',{f:dShort(a),t:dShort(b),a:m0(N),b:money(g,0)})+(lv?' · '+t('sm.goalCLive'):'');if(td>=a&&td<=b)fc=t('sm.goalCLeft',{n:daysBetween(td,b)});}
  }
@@ -4120,7 +4155,7 @@ function go(p){
  $$('.page').forEach(function(x){if(x.id&&x.id.indexOf('page-')===0)x.classList.toggle('active',x.id==='page-'+p);});
  $$('#nav button').forEach(function(b){b.classList.toggle('on',b.dataset.v===p);});
  window.scrollTo(0,0);
- if(p==='tools'){syncEval();evBrokers();runEval();runWeight();renderCmp();renderOwn();}
+ if(p==='tools'){syncEval();evBrokers();runEval();runWeight();wtRig();renderCmp();renderOwn();}
  var su=$('#side-user');if(su)su.textContent=S.user?S.user.email:'';
  if(p==='archive'&&DESK&&S.archSel==null&&S.archive.length){S.archSel=0;var as=$('#archive-select');if(as)as.value=0;}
  if(p==='archive'&&S.archSel!=null)showArchived(S.archSel);
@@ -4171,7 +4206,7 @@ var ACT={
  sumMapRetry:function(){renderSumMap(sumMapList);},
  xtAdd:function(b){if(!guardWrite())return;var r=xtRange();if(!r||r.none)return;
   var n=b.dataset.n,nm=n==='truck'?t('xt.truck'):(n==='service'?t('xt.service'):'');
-  var x={id:uid(),name:nm,amt:0,date:xtDefaultDate()};S.extras.push(x);renderXt();queueSave();
+  var x={id:uid(),k:uid(),name:nm,amt:0,date:xtDefaultDate()};S.extras.push(x);renderXt();queueSave();
   var row=$('[data-list="extras"][data-id="'+x.id+'"]'),inp=row&&row.querySelector(nm?'.x-amt':'.x-name');
   if(inp){inp.focus();if(inp.select)inp.select();}},
  sumReplay:function(){var box=$('#sum-map-box');if(box._map)box._map.replay();},
@@ -4205,8 +4240,8 @@ var ACT={
  closeImp:function(b,e){if(e.target===b||b.tagName==='BUTTON')$('#imp-bg').hidden=true;},
  addFuel:function(){if(!guardWrite())return;var f=newFuel({date:fuelDefDate()});f._open=true;S.fuel.push(f);sortFuel();renderFuel();changed();
   var row=$('[data-list="fuel"][data-id="'+f.id+'"]'),inp=row&&row.querySelector('[data-k="loc"]');if(inp){row.scrollIntoView({behavior:'smooth',block:'center'});inp.focus({preventScroll:true});}},
- addExp:function(){if(!guardWrite())return;S.exps.push(newExp());renderExps();changed();},
- addInc:function(){if(!guardWrite())return;var x=newInc();S.incs.push(x);renderIncs();changed();var i=$('[data-list="incs"][data-id="'+x.id+'"] .e-name');if(i){i.focus();try{i.select();}catch(e){}}},
+ addExp:function(){if(!guardWrite())return;S.exps.push(newExp({k:uid()}));renderExps();changed();},
+ addInc:function(){if(!guardWrite())return;var x=newInc({k:uid()});S.incs.push(x);renderIncs();changed();var i=$('[data-list="incs"][data-id="'+x.id+'"] .e-name');if(i){i.focus();try{i.select();}catch(e){}}},
  reloadPage:function(b){reloadPage(b);},
  del:async function(b){if(!guardWrite())return;var c=b.closest('[data-list]');if(!c)return;var key=c.dataset.list;
   if(key==='partials'){var lc=c.parentElement.closest('[data-list="loads"]'),ld=lc&&findItem(lc);if(ld){ld.partials=ptList(ld).filter(function(x){return x.id!==c.dataset.id;});renderLoads();changed();}return;}
@@ -4289,7 +4324,7 @@ document.addEventListener('input',function(e){
  if(el.dataset.det){if(el.type==='number')detInput(el);return;}
  if(el.dataset.evplace){if(/^\d{5}$/.test(el.value.trim()))evPlace(el);return;}
  if(el.dataset.wplace){S.startText=el.value;if(/^\d{5}$/.test(el.value.trim()))resolveInto(el,S,'startText','startGeo',afterStart);return;}
- if(el.closest('#page-tools')){if(el.id==='ev-target'){syncEval._t=1;evDefaultTarget();}if(el.id==='ev-days')EV.daysT=1;if(el.id==='ev-loaded'||el.id==='ev-dh')evDays();if(el.id==='wt-sel'||el.id.indexOf('wt-')===0)runWeight();else runEval();return;}
+ if(el.closest('#page-tools')){if(el.id==='ev-target'){syncEval._t=1;evDefaultTarget();}if(el.id==='ev-days')EV.daysT=1;if(el.id==='ev-loaded'||el.id==='ev-dh')evDays();if(el.id.indexOf('wt-')===0){if(el.id!=='wt-cargo')wtSave();runWeight();}else runEval();return;}
  if(el.id==='goal-in'){updateGoal();return;}
  var card=el.closest('[data-list]');if(!card)return;
  var it=findItem(card);if(!it)return;
@@ -4436,7 +4471,7 @@ function brkTxt(l){var o=brkSplit({broker:l&&l.broker,loadNo:l&&l.loadNo});retur
 function brokerName(s){return String(s||'').replace(/\([^)]*\)/g,' ').replace(/\s*[\/|#].*$/,'').replace(/\s+[-–]?\s*\d{4,}\s*$/,'').replace(/[\s,]+(inc|llc|ltd|corp|co)\.?\s*$/i,'').replace(/\s+/g,' ').replace(/[\s,.\-]+$/,'').trim();}
 function brokerKey(s){return brokerName(s).toLowerCase().replace(/[^a-z0-9а-яё]+/g,'');}
 function noKey(s){return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^0+/,'');}
-function incOut(e){var o={name:e.name,type:e.type,val:num(e.val)};if(e.ref)o.ref=String(e.ref);return o;}
+function incOut(e){var o={name:e.name,type:e.type,val:num(e.val)};if(e.ref)o.ref=String(e.ref);if(e.k)o.k=e.k;return o;}
 function loadLabel(l){return[String(l.fromText||'').trim(),String(l.toText||'').trim()].filter(Boolean).join(' → ')||String(l.route||'').replace(/\s*->\s*/g,' → ').trim()||t('ld.new');}
 
 /* =========================================================
@@ -5010,7 +5045,7 @@ function init(){
   if(Number(v.replace(',','.'))===0){if(!el.getAttribute('placeholder'))el.setAttribute('placeholder',v);el.value='';return;}
   setTimeout(function(){if(document.activeElement===el){try{el.select();}catch(x){}}},0);});
  $('#tp-name').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();tripSave();}});
- evSyncUI();runEval();runWeight();
+ evSyncUI();runEval();try{wtSet(JSON.parse(SafeStorage.get('hs_wt')||'{}')||{});}catch(e){}runWeight();
  if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
  window.__hs={merge3:merge3,pullDraft:pullDraft,cloudPut:cloudPut,recBuild:recBuild,brkSplit:brkSplit,detCalc:detCalc,detMsg:detMsg,detOut:detOut,rcShow:rcShow,rcForm:rcForm,owCalc:owCalc,evCalc:evCalc,evHist:evHist,evDayAvg:evDayAvg,evMarket:evMarket,REC:REC,NEWS:NEWS,reportData:reportData,buildReportPdf:buildReportPdf,SM:SM,smWeek:smWeek,sumCtx:function(){return SUMCTX;},mapData:mapData,graphRoute:graphRoute,routeFetch:routeFetch,viaCanada:viaCanada,ALB:ALB,RTC:function(){return RTC;},rtKey:rtKey,renderSumMap:renderSumMap,routeParts:routeParts,S:S,EV:EV,CFG_OK:CFG_OK,DB_REF:DB_REF,calcLoadMiles:calcLoadMiles,calcAllMiles:calcAllMiles,afterLoadPlace:afterLoadPlace,renderMap:renderMap,resetWeek:resetWeek,applyDraft:applyDraft,draftObj:draftObj,calc:calc,refresh:refresh,renderStatic:renderStatic,ACT:ACT,resolvePlace:resolvePlace,parseCityState:parseCityState,parseSingleRelay:parseSingleRelay,parseRelayTable:parseRelayTable,relayDate:relayDate,relayCode:relayCode,sortFuel:sortFuel,pushFuel:pushFuel,importFuelText:importFuelText,weekFromPayload:weekFromPayload,weekPayload:weekPayload,weekDays:weekDays,shBuild:shBuild,shMap:shMap,daysUnion:daysUnion,spanDays:spanDays,smLive:smLive,smTripsAll:smTripsAll,tripsAll:tripsAll,tripSheet:tripSheet,fillTripSel:fillTripSel,arEdit:arEdit,edSave:edSave,edCancel:edCancel,loadArchive:loadArchive,openProfile:openProfile,showArchived:showArchived,renderSummary:renderSummary,renderReport:renderReport,go:go,rerender:rerender,handleSession:handleSession,monthOf:monthOf,t:t};
 }

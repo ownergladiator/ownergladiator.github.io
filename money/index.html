@@ -218,12 +218,12 @@ main{padding:6px 0 calc(116px + var(--sb))}
 <div id="sheet-bg" class="sheet-bg" hidden><div id="sheet" class="sheet" role="dialog" aria-modal="true"></div></div>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="calc.js?v=e98cda13"></script>
+<script src="calc.js?v=eee749c8"></script>
 <script>
 /* MoneyGladiator 2: screens, sign-in, sync. All the counting is in calc.js (window.MG2). */
 (function () {
 'use strict';
-var M = window.MG2, VER = '2.2', BOT = 'https://t.me/OwnerGladiatorBot';
+var M = window.MG2, VER = '2.3', BOT = 'https://t.me/OwnerGladiatorBot';
 var CFG = { url: 'https://uakuquntjcnvqcnxsdtr.supabase.co', key: 'sb_publishable_CE9nLvn0pvfcYTGKN0X9SQ_UDYPQ5ix' };
 
 /* ---------- helpers ---------- */
@@ -252,7 +252,7 @@ var I = {
 };
 
 /* ---------- state, cache, queue ---------- */
-var S = { user: null, page: 'home', hist: [], queue: [], sync: 'ok', loadedAt: 0, per: 'pay', cat: '', acc: '', q: '', tab: 'trip', old: null, authMode: 'in' };
+var S = { user: null, page: 'home', hist: [], queue: [], bad: [], sync: 'ok', loadedAt: 0, per: 'pay', cat: '', acc: '', q: '', tab: 'trip', old: null, authMode: 'in' };
 var D = M.clean({}), P = {}, F = {}, MEMO = null;
 var sb = null; try { if (window.supabase && window.supabase.createClient) sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'mg-auth' } }); } catch (e) { sb = null; }
 var COLS = {
@@ -265,7 +265,10 @@ function ck() { return 'mg2_cache_' + S.user.id; } function qk() { return 'mg2_q
 function saveCache() { if (S.user) Store.set(ck(), JSON.stringify({ d: D, p: P, f: F })); }
 function loadCache() { try { var c = JSON.parse(Store.get(ck()) || 'null'); if (c && c.d) { D = M.clean(c.d); P = c.p || {}; F = c.f || {}; MEMO = null; return true; } } catch (e) { /* no cache */ } return false; }
 function saveQ() { Store.set(qk(), JSON.stringify(S.queue)); } function loadQ() { try { S.queue = JSON.parse(Store.get(qk()) || '[]') || []; } catch (e) { S.queue = []; } }
-function push(o) { MEMO = null; S.queue.push(o); saveQ(); saveCache(); setSync(); setTimeout(flush, 0); }
+/* records the database did not take: they stay on this device and on the screen until they are corrected, sent again or removed */
+function bk() { return 'mg2_bad_' + S.user.id; } function saveBad() { Store.set(bk(), JSON.stringify(S.bad)); } function loadBad() { try { S.bad = JSON.parse(Store.get(bk()) || '[]') || []; } catch (e) { S.bad = []; } }
+function opId(o) { return o.op === 'up' ? o.row.id : o.id; }
+function push(o) { MEMO = null; var id = opId(o), n = S.bad.length; if (id) S.bad = S.bad.filter(function (b) { return opId(b.o) !== id; }); else S.bad = S.bad.filter(function (b) { return b.o.op !== o.op; }); if (S.bad.length !== n) saveBad(); S.queue.push(o); saveQ(); saveCache(); setSync(); setTimeout(flush, 0); }
 function put(c, row) {
   if (!row.id) row.id = uuid(); var a = D[c], r = null; for (var i = 0; i < a.length; i++) if (a[i].id === row.id) r = a[i] = Object.assign({}, a[i], row); if (!r) { r = Object.assign({ created_at: new Date().toISOString() }, row); a.push(r); }
   var o = { user_id: S.user.id }; COLS[c].forEach(function (k) { if (r[k] !== undefined) o[k] = r[k]; }); push({ op: 'up', c: c, row: o }); return r;
@@ -273,17 +276,20 @@ function put(c, row) {
 function del(c, id) { D[c] = D[c].filter(function (x) { return x.id !== id; }); if (c === 'bills') D.pays = D.pays.filter(function (p) { return p.bill_id !== id; }); push({ op: 'del', c: c, id: id }); }
 function pref(o) { Object.assign(P, o); Object.keys(P).forEach(function (k) { if (P[k] === undefined) delete P[k]; }); S.queue = S.queue.filter(function (q, i) { return q.op !== 'set' || (i === 0 && flushing); }); push({ op: 'set', prefs: JSON.parse(JSON.stringify(P)) }); }
 var flushing = false, retry = null;
-function netErr(e) { var m = String((e && (e.message || e.details)) || e || ''); return !e || !e.code || /fetch|network|load failed|timeout|abort|jwt|token/i.test(m) || e.code === 'PGRST301'; }
+/* no signal, or the server is busy or restarting: the record is fine and is sent again later. Everything else means that the record itself was not taken */
+function netErr(e) { var m = String((e && (e.message || e.details)) || e || ''), c = String((e && e.code) || ''); return !c || /^(PGRST00|PGRST30|08|40|53|55P|57|58|XX)/.test(c) || /^5\d\d$/.test(c) || /fetch|network|load failed|timeout|timed out|abort|jwt|token|connection|starting up|schema cache\. retrying/i.test(m); }
 async function flush() {
   if (flushing || !sb || !S.user || !S.queue.length) { setSync(); return; } flushing = true; setSync();
   try {
     while (S.queue.length) {
       var o = S.queue[0], r = o.op === 'up' ? await sb.from(table(o.c)).upsert(o.row, o.c === 'splits' ? { onConflict: 'user_id,key' } : undefined) : o.op === 'del' ? await sb.from(table(o.c)).delete().eq('id', o.id) : await sb.from('m2_prefs').upsert({ user_id: S.user.id, prefs: o.prefs });
-      if (r && r.error) { if (netErr(r.error)) { S.sync = 'off'; break; } console.warn('sync', r.error, o); toast(L('Не сохранилось: ', 'Not saved: ') + (r.error.message || r.error.code), 6000); }
+      if (r && r.error) { if (netErr(r.error)) { S.sync = 'off'; break; } console.warn('sync', r.error, o); S.bad.push({ o: o, code: String(r.error.code || ''), msg: String(r.error.message || '').slice(0, 200), at: new Date().toISOString() }); saveBad(); S.fresh = true; toast(L('Не сохранилось. Запись осталась на экране «Сейчас»', 'Not saved. The record is kept on the Now screen'), 6000); }
       S.queue.shift(); saveQ();
     }
     if (!S.queue.length) S.sync = 'ok';
   } catch (e) { S.sync = 'off'; }
+  /* what is on the screen has to be what is really saved */
+  if (S.fresh && !S.queue.length) { S.fresh = false; setTimeout(function () { loadAll().then(function (ok) { if (ok && !SHEET) render(true); }); }, 0); }
   flushing = false; setSync(); if (S.queue.length) { clearTimeout(retry); retry = setTimeout(flush, 15000); }
 }
 async function all(t) { var out = [], from = 0; for (;;) { var r = await sb.from(t).select('*').order('created_at').order('id').range(from, from + 999); if (r.error) throw r.error; out = out.concat(r.data || []); if (!r.data || r.data.length < 1000) return out; from += 1000; } }
@@ -306,7 +312,7 @@ async function loadOld(then) {
 function settle() { var s = st(), P1 = s.payouts; P1.forEach(function (p) { if (p === s.lastPay || !p.split || p.split.saved) return; put('splits', { key: p.key, parts: p.split.parts }); });
   /* a statement paid through purchases keeps its amount when the bill changes later */
   s.items.forEach(function (i) { if (i.pay && i.pay.via && i.due < s.today) put('pays', { bill_id: i.bill.id, month: i.month, amount: 0, need: i.need, date: i.pay.date, acc: null }); }); }
-function setSync() { var e = $('#sync'); if (!e) return; var x = S.queue.length ? (S.sync === 'off' ? 'off' : 'pend') : S.sync === 'off' ? 'off' : ''; e.className = 'sync ' + x; e.setAttribute('aria-label', x === '' ? L('Всё сохранено', 'All saved') : x === 'pend' ? L('Сохраняю', 'Saving') : L('Нет связи, сохраню позже', 'Offline, will save later')); }
+function setSync() { var e = $('#sync'); if (!e) return; var x = S.queue.length ? (S.sync === 'off' ? 'off' : 'pend') : S.sync === 'off' || S.bad.length ? 'off' : ''; e.className = 'sync ' + x; e.setAttribute('aria-label', S.bad.length ? L('Есть несохранённые записи', 'Some records are not saved') : x === '' ? L('Всё сохранено', 'All saved') : x === 'pend' ? L('Сохраняю', 'Saving') : L('Нет связи, сохраню позже', 'Offline, will save later')); }
 
 /* ---------- toast and sheet ---------- */
 var TA = null, SHEET = null;
@@ -385,12 +391,29 @@ function billRow(i) {
   if (!i.paid && i.have > 0) w += i.left > 0.004 ? L(', отложено ', ', aside ') + usd(i.have) : L(', деньги собраны', ', ready'); if (went(i)) w += ', ' + went(i); w = accOf(i) + w;
   return '<div class="row ck' + (i.paid ? ' dn' : '') + '"><button class="main" data-act="inst" data-k="' + esc(i.key) + '"><span class="g"><span class="n">' + esc(i.name) + '</span><span class="s ' + c + '" style="white-space:normal">' + w + '</span></span><span class="v">' + usd(toPay(i)) + '</span></button><button class="chk' + (i.paid ? ' on' : '') + '" data-act="pay" data-k="' + esc(i.key) + '" aria-pressed="' + i.paid + '" aria-label="' + L('Оплачено: ', 'Paid: ') + esc(i.name) + '"><i>' + I.chk + '</i></button></div>';
 }
+/* ---------- records that were not saved ---------- */
+function badName(o) {
+  if (o.op === 'set') return L('Настройки', 'Settings'); if (o.op === 'del') return L('Удаление записи', 'Deleting a record'); var r = o.row, n = o.c === 'spends' ? (r.truck ? L('Трак', 'Truck') : cn(r.cat) || L('Трата', 'Purchase')) : o.c === 'moves' ? (r.kind === 'income' ? L('Доход', 'Income') : r.kind === 'transfer' ? L('Перевод', 'Transfer') : L('Поправка остатка', 'Balance correction')) : o.c === 'bills' ? L('Платёж ', 'Bill ') + (r.name || '') : o.c === 'pays' ? L('Отметка об оплате', 'Payment mark') : o.c === 'accounts' ? L('Счёт ', 'Account ') + (r.name || '') : L('Раскладка по конвертам', 'Division into envelopes');
+  return n + (r.note ? ', ' + r.note : '') + (r.amount != null ? ' ' + usd(r.amount) : '') + (r.date ? ', ' + dm(r.date) : '');
+}
+function badWhy(b) { return b.code === '23503' ? L('счёт или платёж из этой записи уже удалён', 'its account or bill is already deleted') : b.code === '42501' ? L('нет доступа, войди заново', 'no access, sign in again') : /^2[23]/.test(b.code) ? L('база не приняла сумму, дату или текст', 'the sum, date or text was not accepted') : b.msg || b.code; }
+function badCard() {
+  if (!S.bad.length) return ''; return '<div class="sec"><h2 class="red">' + L('Не сохранилось', 'Not saved') + '</h2><span>' + S.bad.length + '</span></div><div class="list">' + S.bad.map(function (b, i) {
+    return '<div class="row"><span class="g"><span class="n" style="white-space:normal">' + esc(badName(b.o)) + '</span><span class="s" style="white-space:normal">' + esc(badWhy(b)) + '</span></span>' + (b.o.op === 'up' && b.o.c === 'spends' ? '<button class="btn s g" style="flex:none;padding:0 14px" data-act="badFix" data-i="' + i + '">' + L('Исправить', 'Correct') + '</button>' : '') + '<button class="ib" data-act="badDel" data-i="' + i + '" aria-label="' + L('Убрать запись', 'Remove the record') + '">' + I.x + '</button></div>';
+  }).join('') + '</div><div class="hint">' + L('В деньгах эти записи пока не учтены.', 'These records are not counted yet.') + '</div><button class="btn g" data-act="badTry">' + L('Отправить ещё раз', 'Send again') + '</button>';
+}
+/* shop invoices from Accounting that are not paid yet */
+function owedCard(s) {
+  var o = s.owed || [], t = 0; if (!o.length) return ''; o.forEach(function (x) { t += x.amount; });
+  return '<div class="sec"><h2>' + L('Счета за трак, не оплачены', 'Unpaid truck invoices') + '</h2><span>' + usd(t) + '</span></div><div class="list">' + o.map(function (x) { return '<a class="row" href="../accounting/" style="text-decoration:none;color:inherit"><em style="background:var(--blu)"></em><span class="g"><span class="n">' + esc(x.title || L('Счёт сервиса', 'Shop invoice')) + '</span><span class="s" style="white-space:normal">' + L('Счёт от ' + dm(x.date) + '. Спишется, когда отметишь оплату в Accounting', 'From ' + dm(x.date) + '. Taken when marked paid in Accounting') + '</span></span><span class="v">' + usd(x.amount) + '</span></a>'; }).join('') + '</div>';
+}
 PAGE.home = function () {
   var s = st(), h = '<div class="ttl"><h1>' + L('Сейчас', 'Now') + '</h1><span>' + dw(M.today()) + '</span></div>';
   if (s.before) h += '<div class="note"><span class="g"><b>' + L('Начинаем ' + dm(s.start) + ' с полного нуля', 'Starting from zero on ' + dm(s.start)) + '</b><span>' + L('Пока можно всё настроить и попробовать. Записи до этого дня в счёт не пойдут', 'Set things up and try. Entries before that day do not count') + '</span></span></div>';
-  h += setupCard(s) + '<div class="cols"><div>' + (s.before ? accCard(s) + hero(s) + payNote(s) : hero(s) + payNote(s) + accCard(s)) + '</div><div>';
+  h += badCard() + setupCard(s) + '<div class="cols"><div>' + (s.before ? accCard(s) + hero(s) + payNote(s) : hero(s) + payNote(s) + accCard(s)) + '</div><div>';
   var due = s.items.filter(function (i) { return !i.paid && (i.late || i.days <= 21) || (i.paid && !i.pay.auto && M.days(i.pay.date, s.today) <= 1 && i.pay.date <= s.today); }).slice(0, 7), sum = 0; due.forEach(function (i) { if (!i.paid) sum += toPay(i); });
   if (due.length) h += '<div class="sec"><h2>' + L('Оплатить', 'To pay') + '</h2><span>' + usd(sum) + '</span></div><div class="list">' + due.map(billRow).join('') + '</div>';
+  h += owedCard(s);
   var td = M.today(), today = D.spends.filter(function (x) { return x.date === td; }), t = 0; today.forEach(function (x) { t += M.num(x.amount); });
   h += '<div class="sec"><h2>' + L('Траты сегодня', 'Spent today') + '</h2><span>' + usd(t) + '</span></div>';
   if (!s.before && s.lifeSince > 0) h += '<div><div class="pipe s"><i style="width:' + Math.min(100, s.spentSince / s.lifeSince * 100).toFixed(1) + '%;background:var(--org)"></i>' + (s.spentSince < s.lifeSince ? '<i style="flex:1;background:var(--grn)"></i>' : '') + '</div><div class="sub">' + L('С ' + dm(s.lastPay.date) + ' из свободных денег ушло ' + usd(s.spentSince) + ' из ' + usd(s.lifeSince, true), usd(s.spentSince) + ' of the free ' + usd(s.lifeSince, true) + ' used since ' + dm(s.lastPay.date)) + '</div></div>';
@@ -533,11 +556,12 @@ function saveEntry() {
 
 /* ---------- a bill ---------- */
 var X = null;
+function sameBtns(i) { return M.maybe(D, P, F, i, st().used).slice(0, 4).map(function (c) { return '<button class="btn g" style="white-space:normal" data-act="linkYes" data-id="' + esc(c.id) + '">' + L('Это он, уже в Accounting: ', 'This one, already in Accounting: ') + esc(c.title || L('расход', 'cost')) + ' ' + usd(c.amount) + ', ' + dm(c.date) + '</button>'; }).join(''); }
 function openInst(k) {
   var i = null; st().items.forEach(function (x) { if (x.key === k) i = x; }); if (!i) return; X = i; var A = accs(), h = '<div class="card" style="background:var(--bg)"><div class="l mut">' + (i.paid ? L('Оплачено ', 'Paid ') + dm(i.pay.date) : L('Платить ', 'Due ') + dm(i.due)) + '</div><div class="big m">' + usd(toPay(i)) + '</div>' + '<div class="sub">' + accOf(i) + (i.paid ? L('платёж', 'bill') : (went(i) ? went(i) + ', ' : '') + L('отложено ', 'put aside ') + usd(i.have)) + '</div></div>';
-  if (i.paid) h += i.pay.auto ? '<div class="hint">' + L('Этот платёж найден в Accounting: ', 'Found in Accounting: ') + esc(i.doc.title) + '</div>' : byBuys(i) ? '<div class="hint">' + L('Весь стейтмент закрыт деньгами, которые ты заводил на карту.', 'The whole statement is paid with the money you put on the card.') + '</div>' : '<button class="btn g" data-act="unpay">' + L('Убрать отметку об оплате', 'Mark as not paid') + '</button>';
+  if (i.paid) h += i.pay.auto ? '<div class="hint">' + L('Этот платёж найден в Accounting: ', 'Found in Accounting: ') + esc(i.doc.title || L('расход по траку', 'truck expense')) + ', ' + usd(i.doc.amount) + ', ' + dm(i.doc.date) + '</div><button class="btn g" data-act="linkNo">' + L('Это другой расход, платёж ещё не оплачен', 'This is another cost, the bill is not paid') + '</button>' : byBuys(i) ? '<div class="hint">' + L('Весь стейтмент закрыт деньгами, которые ты заводил на карту.', 'The whole statement is paid with the money you put on the card.') + '</div>' : '<button class="btn g" data-act="unpay">' + L('Убрать отметку об оплате', 'Mark as not paid') + '</button>' + (i.doc ? '<div class="hint">' + L('Считаю одним платежом с расходом из Accounting: ', 'Counted as one payment with the Accounting cost: ') + esc(i.doc.title || L('расход', 'cost')) + ' ' + usd(i.doc.amount) + ', ' + dm(i.doc.date) + '</div><button class="btn g" data-act="linkNo">' + L('Это другой расход', 'This is another cost') + '</button>' : sameBtns(i));
   else if (st().before) h += '<div class="hint">' + L('Отмечать оплату можно с ', 'You can mark it paid from ') + dm(st().start) + '</div>';
-  else h += '<div class="grid2">' + fld(L('Сколько заплатил', 'Paid amount'), '<input class="in m" id="p-amt" inputmode="decimal" value="' + inp(toPay(i)) + '">') + fld(L('Когда', 'When'), '<input class="in" id="p-date" type="date" value="' + M.today() + '">') + '</div>' + (A.length ? fld(L('С какого счёта', 'From account'), '<select class="in" id="p-acc">' + opt(accOpts(L('Выбери счёт', 'Pick the account')).filter(function (a) { return !a[0] || a[0] !== i.bill.card; }), live(i.bill.acc)) + '</select>') : '') + '<button class="btn" data-act="payThis">' + L('Оплачено', 'Paid') + '</button>';
+  else h += '<div class="grid2">' + fld(L('Сколько заплатил', 'Paid amount'), '<input class="in m" id="p-amt" inputmode="decimal" value="' + inp(toPay(i)) + '">') + fld(L('Когда', 'When'), '<input class="in" id="p-date" type="date" value="' + M.today() + '">') + '</div>' + (A.length ? fld(L('С какого счёта', 'From account'), '<select class="in" id="p-acc">' + opt(accOpts(L('Выбери счёт', 'Pick the account')).filter(function (a) { return !a[0] || a[0] !== i.bill.card; }), live(i.bill.acc)) + '</select>') : '') + '<button class="btn" data-act="payThis">' + L('Оплачено', 'Paid') + '</button>' + sameBtns(i);
   sheet(i.name + (i.bill.month ? '' : ', ' + mn(i.month).toLowerCase()), h + '<button class="btn g" data-act="billEdit" data-id="' + i.bill.id + '">' + L('Изменить платёж', 'Edit the bill') + '</button>');
 }
 function pay(i, v, date, a) { var r = put('pays', { bill_id: i.bill.id, month: i.month, amount: v, need: i.done > 0 ? M.r2(i.done + v) : null, date: date, acc: a || null }); if (a && !live(i.bill.acc)) put('bills', { id: i.bill.id, acc: a }); render(true); toast(i.name + ' ' + usd(v) + L(': оплачено', ': paid') + (acc(a) ? ', ' + acc(a).name : ''), 5000, undo(function () { del('pays', r.id); })); }
@@ -674,7 +698,12 @@ var A = {
   per: function (e) { S.per = e.dataset.v; S.cat = ''; render(true); }, cat: function (e) { S.cat = S.cat === e.dataset.v ? '' : e.dataset.v; render(true); }, tab: function (e) { S.tab = e.dataset.v; render(); },
   theme: function () { THEME = THEME === 'dark' ? 'light' : 'dark'; Store.set('mg_theme', THEME); theme(); menu(); }, lang: function () { LANG = LANG === 'ru' ? 'en' : 'ru'; Store.set('mg_lang', LANG); document.documentElement.lang = LANG; if (S.user) { render(); menu(); } else auth(); },
   csv: function () { download('moneygladiator-' + M.today() + '.csv', csv(), 'text/csv;charset=utf-8'); }, backup: function () { download('moneygladiator-' + M.today() + '.json', JSON.stringify({ at: new Date().toISOString(), data: D, prefs: P }, null, 1), 'application/json'); },
-  syncNow: async function () { toast(L('Обновляю…', 'Refreshing…')); var ok = await loadAll(); if (ok) render(true); toast(ok ? L('Всё сохранено', 'All saved') : L('Нет связи. Записи не пропадут, отправлю позже', 'Offline. Nothing is lost, will send later')); }, reload: function (e) { e.classList.add('spin'); saveCache(); Promise.race([flush(), new Promise(function (r) { setTimeout(r, 4000); })]).then(function () { location.reload(); }); },
+  linkYes: function (e) { var l = Object.assign({}, P.link); l[X.key] = e.dataset.id; pref({ link: l }); close(); render(true); toast(L('Платёж закрыт этим расходом', 'The bill is paid with this cost')); },
+  linkNo: function () { var l = Object.assign({}, P.link); l[X.key] = '-'; pref({ link: l }); close(); render(true); toast(L('Платёж снова ждёт оплаты', 'The bill waits to be paid again')); },
+  badFix: function (e) { var b = S.bad[+e.dataset.i]; if (!b) return; var r = Object.assign({}, b.o.row); delete r.user_id; r.acc = live(r.acc) || null; r.via = live(r.via) || null; X = null; E = { id: r.id, kind: 'spend', amt: inp(r.amount), cat: r.cat, truck: !!r.truck, note: r.note || '', date: r.date, acc: r.acc || '', via: r.via || '', viaOn: !!r.via, was: r }; drawEntry(); },
+  badDel: function (e) { var i = +e.dataset.i, b = S.bad[i]; if (!b) return; S.bad.splice(i, 1); saveBad(); render(true); toast(L('Запись убрана', 'Removed'), 6000, undo(function () { S.bad.splice(i, 0, b); saveBad(); })); },
+  badTry: function () { var B = S.bad; S.bad = []; saveBad(); B.forEach(function (b) { S.queue.push(b.o); }); saveQ(); setSync(); render(true); toast(L('Отправляю…', 'Sending…')); loadAll().then(function () { render(true); }); },
+  syncNow: async function () { toast(L('Обновляю…', 'Refreshing…')); var ok = await loadAll(); if (ok) render(true); toast(ok && S.bad.length ? L('Обновил, но не все записи сохранены', 'Refreshed, but some records are not saved') : ok ? L('Всё сохранено', 'All saved') : L('Нет связи. Записи не пропадут, отправлю позже', 'Offline. Nothing is lost, will send later')); }, reload: function (e) { e.classList.add('spin'); saveCache(); Promise.race([flush(), new Promise(function (r) { setTimeout(r, 4000); })]).then(function () { location.reload(); }); },
   pass: function () { sheet(L('Новый пароль', 'New password'), fld(L('Минимум 6 символов', 'At least 6 characters'), '<input class="in" id="np" type="password" autocomplete="new-password">') + '<button class="btn" data-act="passSave">' + L('Сохранить', 'Save') + '</button>', { focus: '#np' }); }, passSave: async function () { var v = $('#np').value; if (v.length < 6) return toast(L('Минимум 6 символов', 'At least 6 characters')); var r = await sb.auth.updateUser({ password: v }); close(); toast(r.error ? authErr(r.error) : L('Пароль изменён', 'Password changed')); },
   logout: async function () { close(); if (S.queue.length) await flush(); if (S.queue.length) return toast(L('Нет связи: сначала должны сохраниться записи', 'Offline: entries must be saved first'), 5000); try { await sb.auth.signOut(); } catch (e) { /* gone anyway */ } session(null); },
   aMode: function (e) { S.authMode = e.dataset.v; S.email = $('#au-e').value; auth(); }, aGo: signIn, aForgot: async function () { var em = $('#au-e').value.trim(); if (!em) return aMsg(L('Напиши email, пришлю ссылку', 'Enter your email'), 'err'); var r = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.href.split(/[?#]/)[0] }); aMsg(r.error ? authErr(r.error) : L('Письмо отправлено, проверь почту', 'Check your email'), r.error ? 'err' : 'ok'); }
@@ -710,7 +739,7 @@ async function signIn() {
 }
 async function session(s) {
   if (s && s.user) {
-    if (S.user && S.user.id === s.user.id) return; S.user = s.user; $('#auth').hidden = true; $('#app').hidden = false; loadQ(); if (loadCache()) { render(); $('#boot').hidden = true; if (/[?#]add/.test(location.href)) openEntry(); }
+    if (S.user && S.user.id === s.user.id) return; S.user = s.user; $('#auth').hidden = true; $('#app').hidden = false; loadQ(); loadBad(); if (loadCache()) { render(); $('#boot').hidden = true; if (/[?#]add/.test(location.href)) openEntry(); }
     await loadAll(); if (!SHEET) { render(true); if ($('#boot').hidden === false && /[?#]add/.test(location.href)) openEntry(); } $('#boot').hidden = true; try { history.replaceState({ p: S.page }, '', location.pathname); } catch (e) { /* file */ }
   } else { S.user = null; D = M.clean({}); P = {}; F = {}; S.queue = []; S.page = 'home'; S.old = null; S.loadedAt = 0; $('#app').hidden = true; $('#auth').hidden = false; auth(); $('#boot').hidden = true; }
 }

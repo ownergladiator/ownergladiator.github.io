@@ -103,6 +103,7 @@ function repDate(o, basis) {
     if (o.kind === 'invoice') {
       var p = (Array.isArray(o.d.payments) ? o.d.payments : []).map(function (x) { return x && x.date; }).filter(isISO).sort();
       if (p.length) return p[p.length - 1];
+      if (o.paid && isISO(o.d.paidDate)) return o.d.paidDate;      /* marked as paid by hand */
     }
   }
   return o.date;

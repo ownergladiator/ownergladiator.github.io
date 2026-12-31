@@ -115,6 +115,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}
 .dd{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;font:700 17px/1 var(--cond);border:1px solid var(--line);color:var(--mut);background:transparent;position:relative}
 .dd.ok{background:rgba(61,220,151,.16);border-color:rgba(61,220,151,.5);color:var(--ok)}
 .dd.bad{background:rgba(255,90,95,.16);border-color:rgba(255,90,95,.55);color:var(--bad2)}
+.dd.part{background:rgba(61,220,151,.07);border-color:rgba(255,181,71,.6);color:var(--warn)}
 .dd.draft{border-color:var(--acc);border-style:dashed;color:var(--acc)}
 .dd.today{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--acc)}
 .row{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid var(--line2)}
@@ -424,8 +425,11 @@ const gName=(g,mode)=>g==='rear'&&mode!=='bob'?'Трейлер: сзади':(GR.
 const cnt=(r,s)=>r.items.filter(i=>i.st===s).length;
 const phAll=r=>r.items.reduce((a,i)=>a+(i.ph||[]).length,0);
 const ptiOn=d=>REPS.filter(r=>r.kind==='pti'&&r.day===d);
-function dayState(d){const a=ptiOn(d);if(!a.length)return'';const done=a.filter(r=>r.status==='done');if(!done.length)return'draft';return done.some(r=>cnt(r,'bad'))?'bad':'ok';}
-/* problems still open: the last word on each step wins (bad opens, "ok" on a later inspection or "fixed" closes) */
+/* steps nobody looked at: not opened or skipped */
+const skp=r=>r.items.filter(i=>!i.st||i.st==='na').length;
+/* part: finished without problems, but some steps were skipped, so it is not a full "ok" */
+function dayState(d){const a=ptiOn(d);if(!a.length)return'';const done=a.filter(r=>r.status==='done');if(!done.length)return'draft';return done.some(r=>cnt(r,'bad'))?'bad':done.some(r=>!skp(r))?'ok':'part';}
+/* problems still open: "bad" opens; "ok" closes only when that later inspection is finished, and never a problem marked "do not drive": that one is closed only by "fixed" */
 function problems(){
   const open=new Map(),closed=[];
   for(const r of [...REPS].reverse())for(const i of r.items){
@@ -433,12 +437,12 @@ function problems(){
       const was=open.get(i.id);
       if(i.fix){if(was)open.delete(i.id);closed.push({r,i,since:was?was.since:r.day,at:i.fix.at,note:i.fix.note||''});}
       else open.set(i.id,{r,i,since:was?was.since:r.day});
-    }else if(i.st==='ok'&&open.has(i.id)){const o=open.get(i.id);open.delete(i.id);closed.push({r:o.r,i:o.i,since:o.since,at:i.at||r.started_at,note:'проверено на следующем PTI'});}
+    }else if(i.st==='ok'&&r.status==='done'&&open.has(i.id)&&open.get(i.id).i.sev!=='stop'){const o=open.get(i.id);open.delete(i.id);closed.push({r:o.r,i:o.i,since:o.since,at:i.at||r.started_at,note:'проверено на следующем PTI'});}
   }
   return{open:[...open.values()].reverse(),closed:closed.reverse()};
 }
 function prevOf(r,id,test){for(const q of REPS){if(q.id===r.id||q.started_at>=r.started_at)continue;const i=q.items.find(x=>x.id===id);if(i&&test(i))return{r:q,i};}return null;}
-function streak(){let d=today(),n=0;const ok=x=>{const s=dayState(x);return s==='ok'||s==='bad';};if(!ok(d))d=addD(d,-1);while(ok(d)){n++;d=addD(d,-1);}return n;}
+function streak(){let d=today(),n=0;const ok=x=>{const s=dayState(x);return s==='ok'||s==='bad'||s==='part';};if(!ok(d))d=addD(d,-1);while(ok(d)){n++;d=addD(d,-1);}return n;}
 
 /* ---------- cloud ---------- */
 const sb=(()=>{try{return window.supabase&&window.supabase.createClient?window.supabase.createClient(CFG.url,CFG.key):null;}catch(e){return null;}})();
@@ -595,12 +599,12 @@ function renderToday(){
   if(dr){const n=dr.items.filter(i=>i.st).length;
     h=`<div class="card hero"><div class="hd"><div>${head}<div class="ttl">PTI не закончен</div></div><span class="chip warn">${n} из ${dr.items.length}</span></div><p class="sub">Начал ${dr.day===td?'сегодня':dS(dr.day)} в ${hm(dr.started_at)}. ${MODE[dr.mode]}.</p>${rigSVG({mode:dr.mode,items:dr.items})}<button class="btn pri big" data-act="resume" data-id="${dr.id}">Продолжить</button>${dr.day!==td?`<div class="acts" style="margin-top:8px"><button class="btn sm dan" data-confirm="delrep" data-id="${dr.id}">Удалить старый</button><button class="btn sm" data-act="newPti">Начать новый за сегодня</button></div>`:''}</div>`;
   }else if(done){const b=pr.length;
-    h=`<div class="card hero"><div class="hd"><div>${head}<div class="ttl">PTI сделан</div></div>${b?`<span class="chip bad">${nProb(b)}</span>`:'<span class="chip ok">Всё в порядке</span>'}</div><p class="sub">В ${hm(done.finished_at||done.started_at)}, за ${dur(done.started_at,done.finished_at||done.started_at)}. ${nPh(phAll(done))}. ${MODE[done.mode]}.</p>${rigSVG({mode:done.mode,items:done.items})}
+    h=`<div class="card hero"><div class="hd"><div>${head}<div class="ttl">PTI сделан</div></div>${b?`<span class="chip bad">${nProb(b)}</span>`:skp(done)?`<span class="chip warn">Пропущено: ${skp(done)}</span>`:'<span class="chip ok">Всё в порядке</span>'}</div><p class="sub">В ${hm(done.finished_at||done.started_at)}, за ${dur(done.started_at,done.finished_at||done.started_at)}. ${nPh(phAll(done))}. ${MODE[done.mode]}.</p>${rigSVG({mode:done.mode,items:done.items})}
 ${pr.some(o=>o.i.sev==='stop')?'<div class="stop"><b>Не выезжать</b>Есть открытая проблема с отметкой «Нельзя ехать», она ниже.</div>':''}<div class="acts" style="margin-top:0"><button class="btn" style="flex:1" data-rep="${done.id}">Открыть отчёт</button><button class="btn" data-act="newPti">Ещё один PTI</button></div></div>`;
   }else{const m=Store.get('pti_mode')||'load',l=listFor('pti',m);
     h=`<div class="card hero"><div class="hd"><div>${head}<div class="ttl">PTI ещё не сделан</div></div></div><p class="sub">${pl(l.length,'шаг','шага','шагов')}, из них ${l.filter(wantPh).length} с фото. Один круг вокруг сцепки.</p>${rigSVG({mode:m,items:l.map(i=>({id:i.id}))})}<button class="btn pri big" data-act="newPti">Начать PTI</button></div>`;
   }
-  const wk=[];for(let k=6;k>=0;k--){const x=addD(td,-k),s=dayState(x),dt=dOf(x);wk.push(`<button class="wd" data-day="${x}"${s?'':' disabled'} aria-label="${dL(x)}: ${s==='ok'?'PTI сделан':s==='bad'?'PTI сделан, есть проблемы':s==='draft'?'PTI не закончен':'PTI нет'}">${WD[dt.getDay()]}<span class="dd ${s}${x===td?' today':''}">${dt.getDate()}</span></button>`);}
+  const wk=[];for(let k=6;k>=0;k--){const x=addD(td,-k),s=dayState(x),dt=dOf(x);wk.push(`<button class="wd" data-day="${x}"${s?'':' disabled'} aria-label="${dL(x)}: ${s==='ok'?'PTI сделан':s==='part'?'PTI сделан, часть шагов пропущена':s==='bad'?'PTI сделан, есть проблемы':s==='draft'?'PTI не закончен':'PTI нет'}">${WD[dt.getDay()]}<span class="dd ${s}${x===td?' today':''}">${dt.getDate()}</span></button>`);}
   const sk=streak();
   h+=`<div class="card"><div class="ch"><div class="lbl">Последние 7 дней</div>${sk>1?`<span class="note">${pl(sk,'день','дня','дней')} подряд</span>`:''}</div><div class="week">${wk.join('')}</div></div>`;
   if(done&&!dr&&done.mode==='load')h+=cargoCard(td,done);
@@ -617,7 +621,7 @@ const probRow=o=>`<div class="row"><span style="color:${o.i.sev==='stop'?'var(--
 
 /* ---------- journal ---------- */
 function repRow(r){const d=dOf(r.day),b=cnt(r,'bad'),c=r.kind==='cargo';
-  return `<button class="jr" data-rep="${r.id}"><span class="d">${d.getDate()}<small>${WD[d.getDay()]}</small></span><span><b>${c?'Проверка груза':'PTI'}${r.status==='draft'?', не закончен':''}</b><span class="m">${hm(r.started_at)}${r.finished_at?' · '+dur(r.started_at,r.finished_at):''} · ${nPh(phAll(r))}</span></span>${r.status==='draft'?'<span class="chip warn">Черновик</span>':b?`<span class="chip bad">${nProb(b)}</span>`:'<span class="chip ok">Ок</span>'}</button>`;}
+  return `<button class="jr" data-rep="${r.id}"><span class="d">${d.getDate()}<small>${WD[d.getDay()]}</small></span><span><b>${c?'Проверка груза':'PTI'}${r.status==='draft'?', не закончен':''}</b><span class="m">${hm(r.started_at)}${r.finished_at?' · '+dur(r.started_at,r.finished_at):''} · ${nPh(phAll(r))}</span></span>${r.status==='draft'?'<span class="chip warn">Черновик</span>':b?`<span class="chip bad">${nProb(b)}</span>`:skp(r)?`<span class="chip warn">Пропущено: ${skp(r)}</span>`:'<span class="chip ok">Ок</span>'}</button>`;}
 function renderLog(){
   const y=+MON.slice(0,4),m=+MON.slice(5)-1,f=new Date(y,m,1,12),n=new Date(y,m+1,0).getDate(),off=(f.getDay()+6)%7,td=today();
   const l=REPS.filter(r=>r.day.startsWith(MON)),pt=l.filter(r=>r.kind==='pti'&&r.status==='done'),days=new Set(pt.map(r=>r.day)).size,bad=pt.reduce((a,r)=>a+cnt(r,'bad'),0);
@@ -633,13 +637,13 @@ function renderLog(){
 /* ---------- report ---------- */
 function renderRep(){
   const r=rep(REP);if(!r){go('log');return;}
-  const c=r.kind==='cargo',b=cnt(r,'bad'),d=dOf(r.day),none=r.items.filter(i=>!i.st).length;
+  const c=r.kind==='cargo',b=cnt(r,'bad'),d=dOf(r.day),none=r.items.filter(i=>!i.st).length,na=cnt(r,'na');
   const gs=[];r.items.forEach(i=>{let g=gs.find(x=>x.g===i.g);if(!g)gs.push(g={g:i.g,l:[]});g.l.push(i);});
   const row=i=>`<div class="ri" id="ri-${esc(i.id)}"><div class="h">${stIc(i.st)}<b>${esc(i.t)}</b><span class="v">${i.val!=null&&i.val!==''?fmt(i.val)+' '+esc(i.u||''):!i.st?'не проверено':i.st==='na'?'пропущено':''}</span></div>${i.st==='bad'?`<div class="nt">${esc(i.note||'Проблема без описания')}<small>${i.sev==='stop'?'Нельзя ехать':'Можно ехать'}${i.fix?' · починено '+dS(iso(new Date(i.fix.at)))+(i.fix.note?': '+esc(i.fix.note):''):''}</small></div>`:''}${(i.ph||[]).length?`<div class="phs">${i.ph.map(p=>thumb(r,i,p)).join('')}</div>`:i.phd?`<div class="note" style="margin-left:29px">Старые фото удалены</div>`:''}</div>`;
   $('#t-rep').innerHTML=`<div class="rep-h"><button class="iconbtn noprint" data-act="back" aria-label="Назад">${sv(P.bk)}</button><div><h2>${c?'Проверка груза':'PTI'}, ${dL(r.day)}</h2><span class="note">${WDF[d.getDay()]}${USER&&USER.email?' · '+esc(USER.email):''}</span></div></div>
 <div class="stack"><div class="card">${rigSVG({mode:r.mode,items:r.items,tap:1,cargo:c})}
 <div class="facts"><div><b>${hm(r.started_at)}${r.finished_at?'–'+hm(r.finished_at):''}</b>${r.finished_at?dur(r.started_at,r.finished_at):'не закончен'}</div>${r.odometer?`<div><b>${fmt(r.odometer)}</b>миль на одометре</div>`:''}<div><b>${cnt(r,'ok')} из ${r.items.length}</b>в порядке</div><div><b>${phAll(r)}</b>фото</div></div>
-<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${b?`<span class="chip bad">${nProb(b)}</span>`:r.status==='done'?'<span class="chip ok">Без проблем</span>':'<span class="chip warn">Черновик</span>'}${c?'':`<span class="chip">${MODE[r.mode]}</span>`}${none?`<span class="chip warn">Не проверено: ${none}</span>`:''}</div>${r.note?`<p>${esc(r.note)}</p>`:''}</div>
+<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${b?`<span class="chip bad">${nProb(b)}</span>`:r.status==='done'?'<span class="chip ok">Без проблем</span>':'<span class="chip warn">Черновик</span>'}${c?'':`<span class="chip">${MODE[r.mode]}</span>`}${none?`<span class="chip warn">Не проверено: ${none}</span>`:''}${na?`<span class="chip warn">Пропущено: ${na}</span>`:''}</div>${r.note?`<p>${esc(r.note)}</p>`:''}</div>
 ${b?`<div class="card"><div class="lbl">Проблемы</div>${r.items.filter(i=>i.st==='bad').map(i=>row(i).replace('id="ri-','data-x="')).join('')}</div>`:''}
 ${gs.map(g=>`<div class="card"><div class="lbl">${esc(gName(g.g,r.mode))}</div>${g.l.map(row).join('')}</div>`).join('')}
 <div class="acts noprint"><button class="btn" data-act="resume" data-id="${r.id}">${sv(P.edit)}${r.status==='done'?'Дополнить':'Продолжить'}</button><button class="btn" data-act="print">${sv(P.pdf)}PDF</button><span class="sp"></span><button class="btn dan" data-confirm="delrep" data-id="${r.id}">${sv(P.del)}Удалить</button></div></div>`;
@@ -651,9 +655,9 @@ function renderProb(){
   $('#t-prob').innerHTML=`<div class="card"><h2>Открытые проблемы</h2>${open.length?open.map(probRow).join(''):'<div class="empty">Открытых проблем нет. Когда отметишь на PTI «Проблема», она появится здесь и будет напоминать о себе на том же шаге, пока не починишь.</div>'}</div>
 ${closed.length?`<div class="card"><h2>Починено</h2>${closed.slice(0,40).map(o=>`<div class="row"><span style="color:var(--ok)">${sv(P.ok,20,2.6)}</span><div class="t"><b>${esc(o.i.t)}</b>${o.i.note?`<span>${esc(o.i.note)}</span>`:''}<span>${dS(o.since)} → ${dS(iso(new Date(o.at)))}${o.note?' · '+esc(o.note):''}</span></div>${(o.i.ph||[]).length?`<div style="width:62px">${thumb(o.r,o.i,o.i.ph[0])}</div>`:''}</div>`).join('')}</div>`:''}`;
 }
-function openFix(rid,id){
+function openFix(rid,id,wz){
   const r=rep(rid),i=r&&r.items.find(x=>x.id===id);if(!i)return;
-  sheet('Починено',`<p class="note">${esc(i.t)}${i.note?': '+esc(i.note):''}</p><form id="fixf" data-id="${rid}" data-i="${esc(id)}"><label class="fld" style="margin-top:8px"><span>Что сделал (можно оставить пустым)</span><textarea id="fx-n" maxlength="300" placeholder="Например: поменял колесо, $180"></textarea></label><div class="acts"><span class="sp"></span><button type="button" class="btn" data-close>Отмена</button><button class="btn okb" type="submit">Починено</button></div></form>`);
+  sheet('Починено',`<p class="note">${esc(i.t)}${i.note?': '+esc(i.note):''}</p><form id="fixf" data-id="${rid}" data-i="${esc(id)}"${wz?' data-wz="1"':''}><label class="fld" style="margin-top:8px"><span>Что сделал (можно оставить пустым)</span><textarea id="fx-n" maxlength="300" placeholder="Например: поменял колесо, $180"></textarea></label><div class="acts"><span class="sp"></span><button type="button" class="btn" data-close>Отмена</button><button class="btn okb" type="submit">Починено</button></div></form>`);
 }
 
 /* ---------- checklist settings ---------- */
@@ -713,24 +717,24 @@ function renderWz(keep){
   const need=i.p&&!ph.length&&!busy;
   el.innerHTML=wzHead(r,`Шаг ${WZ.i+1} из ${r.items.length}<small>${esc(gName(i.g,r.mode))}</small>`)+`<div class="wz-m">${rigSVG({mode:r.mode,items:r.items,cur:i.id,tap:'wz',cargo:c})}
 <h1>${esc(i.t)}</h1>
-${was?`<div class="was"><b>Было ${dS(was.since)}:</b> ${esc(was.i.note||'проблема без описания')}. Проверь, починено ли. Нажмёшь «В порядке», и проблема закроется.</div>`:''}
+${was?was.i.sev==='stop'?`<div class="was" style="border-color:rgba(255,90,95,.45);background:rgba(255,90,95,.1)"><b style="color:var(--bad2)">Нельзя ехать с ${dS(was.since)}:</b> ${esc(was.i.note||'проблема без описания')}. Закроется, только когда отметишь, что починил.</div>`:`<div class="was"><b>Было ${dS(was.since)}:</b> ${esc(was.i.note||'проблема без описания')}. Проверь, починено ли. Нажмёшь «В порядке», и проблема закроется, когда закончишь PTI.</div>`:''}
 ${i.st==='bad'?`<div class="was" style="border-color:rgba(255,90,95,.45);background:rgba(255,90,95,.1)"><b style="color:var(--bad2)">Проблема${i.sev==='stop'?', нельзя ехать':''}:</b> ${esc(i.note||'без описания')}</div>`:''}
 <ul>${hintsOf(r,i).map(h=>`<li>${esc(h)}</li>`).join('')}</ul>
 ${busy?`<div class="shoot" style="cursor:default">Сохраняю фото…</div>`:last?`<div class="big-ph"><button class="z" data-view="${r.id}|${esc(i.id)}|${last.p}" aria-label="Открыть фото">${img(r,last.p,0,i.t)}</button><button class="iconbtn x" data-act="phDel" data-p="${last.p}" aria-label="Удалить фото">${sv(P.del)}</button></div><div class="mini">${ph.slice(0,-1).map(p=>`<div style="width:64px">${thumb(r,i,p)}</div>`).join('')}<button class="btn sm" data-act="shoot">${sv(P.cam,18)}Ещё фото</button><button class="btn sm" data-act="gallery">${sv(P.img,18)}Из галереи</button></div>`
-  :i.p?`<button class="shoot" data-act="shoot">${sv(P.cam,40,1.7)}Нажми, чтобы сфоткать</button><div class="mini alt"><button class="lnk" data-act="gallery">Из галереи</button><button class="lnk" data-act="wzOk">В порядке без фото</button><button class="lnk" data-act="wzNa">Пропустить</button></div>`
+  :i.p?`<button class="shoot" data-act="shoot">${sv(P.cam,40,1.7)}Нажми, чтобы сфоткать</button><div class="mini alt"><button class="lnk" data-act="gallery">Из галереи</button><button class="lnk" data-act="wzOk">${was&&was.i.sev==='stop'?'Починил':'В порядке'} без фото</button><button class="lnk" data-act="wzNa">Пропустить</button></div>`
   :`<div class="mini" style="margin-top:12px"><button class="btn sm" data-act="shoot">${sv(P.cam,18)}Добавить фото</button><span style="flex:1"></span><button class="lnk" data-act="wzNa">Пропустить</button></div>`}
 ${i.u?`<label class="val"><span>${esc(i.f)}${pv?`<br><small>Прошлый раз ${fmt(pv.i.val)} ${esc(i.u)}, ${dS(pv.r.day)}</small>`:''}</span><input id="wz-val" inputmode="numeric" maxlength="8" value="${i.val!=null?esc(i.val):''}" aria-label="${esc(i.f)}"><i>${esc(i.u)}</i></label>`:''}
 ${pp?`<button class="prev" data-act="hist" data-id="${esc(i.id)}"><span class="ph">${img(pp.r,pp.i.ph[0].p,1,'')}</span><span><b>Как было ${dS(pp.r.day)}</b>Открыть все прошлые фото этого шага</span></button>`:''}</div>
-<div class="wz-f"><div><button class="btn dan" data-act="wzBad">${sv(P.warn)}Проблема</button>${need?`<button class="btn pri big" data-act="shoot">${sv(P.cam,24)}Сфоткать</button>`:`<button class="btn okb big" data-act="wzOk"${busy?' disabled':''}>${sv(P.ok,24,2.8)}В порядке</button>`}</div></div>`;
+<div class="wz-f"><div><button class="btn dan" data-act="wzBad">${sv(P.warn)}Проблема</button>${need?`<button class="btn pri big" data-act="shoot">${sv(P.cam,24)}Сфоткать</button>`:`<button class="btn okb big" data-act="wzOk"${busy?' disabled':''}>${sv(P.ok,24,2.8)}${was&&was.i.sev==='stop'?'Починил':'В порядке'}</button>`}</div></div>`;
   if(sc)el.querySelector('.wz-m').scrollTop=sc;
   hydrate();
 }
 function renderSum(r){
-  const no=r.items.filter(i=>!i.st),bad=r.items.filter(i=>i.st==='bad'),nop=r.items.filter(i=>i.p&&i.st==='ok'&&!(i.ph||[]).length),el=$('#wz'),stop=bad.some(i=>i.sev==='stop'&&!i.fix),d=r.status==='done';
+  const no=r.items.filter(i=>!i.st),bad=r.items.filter(i=>i.st==='bad'),nop=r.items.filter(i=>i.p&&i.st==='ok'&&!(i.ph||[]).length),el=$('#wz'),old=r.kind==='cargo'?[]:problems().open.filter(o=>o.r.id!==r.id&&o.i.sev==='stop'),stop=old.length>0||bad.some(i=>i.sev==='stop'&&!i.fix),d=r.status==='done';
   const jump=(l)=>l.map(i=>`<button class="jr" style="grid-template-columns:20px minmax(0,1fr) 20px" data-step="${esc(i.id)}">${stIc(i.st)}<span><b>${esc(i.t)}</b>${i.note?`<span class="m">${esc(i.note)}</span>`:''}</span>${sv(P.fw,18)}</button>`).join('');
   el.innerHTML=wzHead(r,`Итог<small>${dur(r.started_at,r.finished_at||new Date())}</small>`)+`<div class="wz-m">${rigSVG({mode:r.mode,items:r.items,tap:'wz',cargo:r.kind==='cargo'})}
 <h1>${stop?'Есть чем заняться до выезда':no.length?'Осталось проверить':bad.length?'Можно ехать, но не забудь починить':r.kind==='cargo'?'Груз проверен':'Всё проверено, можно ехать'}</h1>
-${stop?'<div class="stop"><b>Не выезжать</b>Есть проблема с отметкой «Нельзя ехать». Сначала почини.</div>':''}
+${stop?'<div class="stop"><b>Не выезжать</b>Есть проблема с отметкой «Нельзя ехать». Сначала почини.'+old.map(o=>`<br>С ${dS(o.since)}: ${esc(o.i.t)}${o.i.note?', '+esc(o.i.note):''}`).join('')+'</div>':''}
 <div class="sum"><div><b style="color:var(--ok)">${cnt(r,'ok')}</b>в порядке</div><div><b${bad.length?' style="color:var(--bad2)"':''}>${bad.length}</b>${nProb(bad.length).replace(/^\d+ /,'')}</div><div><b>${phAll(r)}</b>фото</div></div>
 ${no.length?`<div class="card" style="margin-bottom:10px"><div class="lbl">Не проверено</div>${jump(no)}</div>`:''}
 ${bad.length?`<div class="card" style="margin-bottom:10px"><div class="lbl">Проблемы</div>${jump(bad)}</div>`:''}
@@ -904,7 +908,8 @@ const ACT={
   setOn:b=>{SET.off=SET.off||{};const k=b.dataset.id;if(SET.off[k])delete SET.off[k];else SET.off[k]=1;saveSet();renderList();},
   ownNew:()=>openOwn(),ownEdit:b=>openOwn(b.dataset.id),
   shoot:()=>shoot(),gallery:()=>shoot(true),
-  wzOk:()=>{readVal();mark('ok');},wzNa:()=>{readVal();mark('na');},wzBad:()=>{readVal();openBad();},
+  /* an open "do not drive" problem of this step: first write down that it is fixed, then the step is ok */
+  wzOk:()=>{readVal();const r=rep(WZ.rid),i=r.items[WZ.i],w=r.kind==='cargo'?null:problems().open.find(o=>o.i.id===i.id&&o.r.id!==r.id&&o.i.sev==='stop');if(w)openFix(w.r.id,w.i.id,true);else mark('ok');},wzNa:()=>{readVal();mark('na');},wzBad:()=>{readVal();openBad();},
   wzBack:()=>{readVal();if(WZ.i>0){WZ.i--;renderWz();}},wzClose:()=>{readVal();closeWz();},wzDone:finish,
   phDel:async b=>{const r=rep(WZ.rid);await dropPhoto(r,r.items[WZ.i],b.dataset.p);renderWz(true);},
   hist:b=>{readVal();openHist(b.dataset.id);},vwX:()=>{VW=null;$('#vw').hidden=true;$('#vw').innerHTML='';},vwP:()=>vwGo(-1),vwN:()=>vwGo(1)
@@ -942,7 +947,7 @@ document.addEventListener('submit',e=>{
   if(f.id==='auform')authGo();
   else if(f.id==='passform')passSave();
   else if(f.id==='badf'){const n=$('#bd-n').value.trim(),s=f.querySelector('[data-sev][aria-pressed=true]').dataset.sev;closeSheet();mark('bad',{note:n,sev:s});}
-  else if(f.id==='fixf'){const r=rep(f.dataset.id),i=r&&r.items.find(x=>x.id===f.dataset.i);if(i){i.fix={at:new Date().toISOString(),note:$('#fx-n').value.trim()};touch(r);}closeSheet();render();toast('Отмечено: починено');}
+  else if(f.id==='fixf'){const r=rep(f.dataset.id),i=r&&r.items.find(x=>x.id===f.dataset.i);if(i){i.fix={at:new Date().toISOString(),note:$('#fx-n').value.trim()};touch(r);}closeSheet();render();if(f.dataset.wz&&WZ)mark('ok');toast('Отмечено: починено');}
   else if(f.id==='ownf'){
     const t=$('#ow-t').value.trim();if(!t){$('#ow-e').textContent='Напиши, что проверить.';return;}
     const o={id:f.dataset.id||'own_'+uuid().slice(0,8),g:$('#ow-g').value,t,d:$('#ow-d').value.split('\n').map(x=>x.trim()).filter(Boolean),p:$('#ow-p').checked?1:0};

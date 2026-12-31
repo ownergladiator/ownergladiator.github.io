@@ -49,6 +49,7 @@ export async function moneyView(u) {
     const bl = M.balances(x.D, x.P, x.F, td), AL = accs(x).filter((a) => Math.abs(bl[a.id]) > 0.004); if (AL.length) { T.push('', '<b>Счета</b>'); AL.forEach((a) => T.push(`• ${esc(a.name)}: ${a.kind === 'credit' && bl[a.id] < 0 ? 'долг ' + cash(-bl[a.id]) : cash(bl[a.id])}${cardLeft(x, s, a.id, ', по стейтменту осталось ')}`)); if (Math.abs(bl['']) > 0.004) T.push(`• Счёт не выбран: ${cash(bl[''])}`); }
     const day = M.periodSum(x.D, x.P, x.F, td, td), m = M.periodSum(x.D, x.P, x.F, M.monthOf(td) + '-01', td); T.push('', `Сегодня потрачено ${cash(day.life + day.credit)}, за месяц ${cash(m.life + m.credit)}`); m.cats.slice(0, 4).forEach((c) => T.push(`• ${esc(c.name || 'Без категории')}: ${cash(c.v)}`));
     const due = s.items.filter((i) => !i.paid && (i.late || i.days <= 10)).slice(0, 6); if (due.length) { T.push('', '<b>Скоро платить</b>'); due.forEach((i) => T.push(`• ${esc(i.name)}: ${cash(M.r2(i.need - i.done))}, ${i.late ? 'просрочено с ' : ''}${dm(i.due)}${i.left > 0.004 ? `, отложено ${cash(i.have)}` : ''}`)); }
+    if (s.owed.length) { T.push('', '<b>Счета за трак, не оплачены</b>'); s.owed.slice(0, 6).forEach((o) => T.push(`• ${esc(o.title || 'Счёт сервиса')}: ${cash(o.amount)}, от ${dm(o.date)}`)); }
     if (s.next) T.push('', `Следующие деньги ${dm(s.next.date)}${s.next.amount ? (s.next.known ? `: ${cash(s.next.amount)}` : `, обычно около ${usd(Math.round(s.next.amount))}`) : ''}`);
   }
   const ex = accs(x)[0]; T.push('', `Трату просто напиши: «еда 25»${ex ? ` или сразу со счётом: «еда 25 ${esc(ex.name.toLowerCase())}»` : ''}`); return { text: T.join('\n'), extra: { reply_markup: { inline_keyboard: [[{ text: 'Открыть MoneyGladiator', url: APP }]] } } };
@@ -58,7 +59,7 @@ export async function moneyFacts(u, a = {}) {
   const x = await load(), td = today(u), s = M.state(x.D, x.P, x.F, td), from = M.isISO(a.from) ? a.from : M.monthOf(td) + '-01', to = M.isISO(a.to) ? a.to : td, p = M.periodSum(x.D, x.P, x.F, from, to);
   const L = x.D.spends.filter((y) => y.date >= p.from && y.date <= to && (!a.query || String(a.query).toLowerCase().split('|').some((w) => (y.note + ' ' + y.cat).toLowerCase().includes(w.trim())))).sort((q, w) => (q.date < w.date ? 1 : -1));
   const bl = M.balances(x.D, x.P, x.F, td), nm = (id) => accN(x, id)?.name || '';
-  return { accounts: accs(x).map((c) => ({ name: c.name, kind: c.kind, balance: bl[c.id] })), counting_starts: s.start, not_started_yet: s.before, can_spend_now: s.free, per_day_until_next_pay: s.perDay, next_pay: s.next, cash_total: s.cash, put_aside_for_bills: s.aside, truck_reserve: s.truck, period: { from: p.from, to }, personal_spent: M.r2(p.life + p.credit), by_category: p.cats, bills_unpaid: s.items.filter((i) => !i.paid && i.days <= 31).map((i) => ({ name: i.name, amount: i.need, already_paid_through_card: i.done, left_to_pay: M.r2(i.need - i.done), due: i.due, put_aside: i.have, from_account: nm(i.bill.acc) })), purchases_found: L.length, purchases_sum: M.r2(L.reduce((t, y) => t + +y.amount, 0)), purchases: L.slice(0, 25).map((y) => ({ date: y.date, amount: +y.amount, category: y.truck ? 'трак' : y.cat, note: y.note || '', account: nm(y.acc), ...(y.via ? { money_put_on_card_from: nm(y.via) } : {}) })) };
+  return { accounts: accs(x).map((c) => ({ name: c.name, kind: c.kind, balance: bl[c.id] })), counting_starts: s.start, not_started_yet: s.before, can_spend_now: s.free, per_day_until_next_pay: s.perDay, next_pay: s.next, cash_total: s.cash, put_aside_for_bills: s.aside, truck_reserve: s.truck, period: { from: p.from, to }, personal_spent: M.r2(p.life + p.credit), by_category: p.cats, bills_unpaid: s.items.filter((i) => !i.paid && i.days <= 31).map((i) => ({ name: i.name, amount: i.need, already_paid_through_card: i.done, left_to_pay: M.r2(i.need - i.done), due: i.due, put_aside: i.have, from_account: nm(i.bill.acc) })), truck_invoices_not_paid_yet: s.owed.map((o) => ({ title: o.title, amount: o.amount, date: o.date })), purchases_found: L.length, purchases_sum: M.r2(L.reduce((t, y) => t + +y.amount, 0)), purchases: L.slice(0, 25).map((y) => ({ date: y.date, amount: +y.amount, category: y.truck ? 'трак' : y.cat, note: y.note || '', account: nm(y.acc), ...(y.via ? { money_put_on_card_from: nm(y.via) } : {}) })) };
 }
 
 /* ---------- writing ---------- */
@@ -151,21 +152,30 @@ const ver = (s) => [s.date, M.r2(s.amount), s.note || ''].join('|');
 const agRow = (s) => ({ doc_date: s.date, amount: M.r2(s.amount), title: s.note || 'Расход по траку' });
 let busy = null;
 export function syncMoney(u) { const run = async () => { if (!(await mine(u))) return null; return await sync(u); }; busy = (busy || Promise.resolve()).catch(() => {}).then(run); return busy; }
+/* every document, a thousand at a time: the database gives no more than that in one answer, and a short list must never look like "he deleted the rest" */
+async function agDocs(u) {
+  const out = []; for (let i = 0; ; i += 1000) { const r = await sel('ag_docs', { user_id: u.uid, select: 'id,kind,doc_date,amount,title,ref,category,file_path,cd:data->>checkDate,mg:data->>mg,mgv:data->>mgv,pd:data->>paid,pdt:data->>paidDate,pm:data->payments', order: 'doc_date.asc,id.asc', limit: 1000, offset: i }); out.push(...r); if (r.length < 1000) return out; }
+}
+/* an unpaid invoice is not a cost yet; a paid one counts on the day of the payment (the same rule as repDate in accounting/report.js) */
+const payOf = (d) => { if (d.kind !== 'invoice') return {}; if (d.pd === 'false') return { paid: false }; const L = (Array.isArray(d.pm) ? d.pm : []).map((x) => x?.date).filter(M.isISO).sort(), on = L.at(-1) || d.pdt; return M.isISO(on) ? { paidOn: on } : {}; };
 async function sync(u) {
-  const docs = await sel('ag_docs', { user_id: u.uid, select: 'id,kind,doc_date,amount,title,ref,category,file_path,cd:data->>checkDate,mg:data->>mg,mgv:data->>mgv', order: 'doc_date.asc' }), j = await call('sync'), dry = !!ctx().dry; let ch = false;
+  const docs = await agDocs(u), j = await call('sync'), dry = !!ctx().dry; let ch = false;
   if (Array.isArray(j.truck)) {
     const by = new Map(docs.filter((d) => d.mg).map((d) => [d.mg, d])), ids = new Set(j.truck.map((s) => s.id));
     for (const s of j.truck) {
       const d = by.get(s.id);
-      if (!d && s.sent) { await call('del', { id: s.id }); continue; }      /* he deleted it in Accounting */
+      /* he deleted it in Accounting: asked once more about this very record before anything is deleted here */
+      if (!d && s.sent) { if (!(await one('ag_docs', { user_id: u.uid, 'data->>mg': s.id, select: 'id' }))) await call('del', { id: s.id }); continue; }
       if (dry) continue;
       if (!d) { await ins('ag_docs', { user_id: u.uid, kind: 'expense', ref: '', category: kindOf(s.note || ''), ...agRow(s), data: { manual: true, vehKind: '', mg: s.id, mgv: ver(s) } }); await call('sent', { id: s.id }); ch = true; }
       else if (d.mgv !== ver(s)) { const q = await one('ag_docs', { id: d.id, select: 'data' }); await upd('ag_docs', { id: d.id, user_id: u.uid }, { ...agRow(s), data: { ...q.data, mgv: ver(s) }, updated_at: new Date().toISOString() }); ch = true; }
     }
-    if (!dry && j.truck.length < 900) for (const [mg, d] of by) if (!ids.has(mg)) { await del('ag_docs', { id: d.id, user_id: u.uid }); if (d.file_path) await rmFile('ag-docs', d.file_path); ch = true; }
+    const gone = dry ? [] : [...by].filter(([mg]) => !ids.has(mg));
+    /* deleted or made personal in MoneyGladiator: checked against a second full reading, because a receipt file cannot be brought back */
+    if (gone.length) { const now = await call('state'), L = now?.d?.spends; if (Array.isArray(L)) for (const [mg, d] of gone) if (!L.some((s) => s.id === mg && s.truck)) { await del('ag_docs', { id: d.id, user_id: u.uid }); if (d.file_path) await rmFile('ag-docs', d.file_path); ch = true; } }
   }
-  const now = ch ? await sel('ag_docs', { user_id: u.uid, select: 'id,kind,doc_date,amount,title,ref,category,cd:data->>checkDate,mg:data->>mg', order: 'doc_date.asc' }) : docs, trips = await sel('dg_trips', { owner_id: u.uid, select: 'id,name,start_date,end_date', order: 'start_date.asc' });
-  const data = { docs: now.map((d) => ({ id: d.id, kind: d.kind, date: d.doc_date, amount: +d.amount, title: d.title || '', ref: d.ref || '', cat: d.category || '', ...(M.isISO(d.cd) ? { pay: d.cd } : {}), ...(d.mg ? { mg: d.mg } : {}) })), trips: trips.map((t) => ({ id: t.id, name: t.name, start: t.start_date, end: t.end_date })) };
+  const now = ch ? await agDocs(u) : docs, trips = await sel('dg_trips', { owner_id: u.uid, select: 'id,name,start_date,end_date', order: 'start_date.asc' });
+  const data = { docs: now.map((d) => ({ id: d.id, kind: d.kind, date: d.doc_date, amount: +d.amount, title: d.title || '', ref: d.ref || '', cat: d.category || '', ...(M.isISO(d.cd) ? { pay: d.cd } : {}), ...(d.mg ? { mg: d.mg } : {}), ...payOf(d) })), trips: trips.map((t) => ({ id: t.id, name: t.name, start: t.start_date, end: t.end_date })) };
   const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(data))))].map((b) => b.toString(16).padStart(2, '0')).join(''); if (h !== j.hash) await call('feed', { data, hash: h }); return { docs: data.docs.length, trips: data.trips.length, sent: h !== j.hash };
 }
 /* the photo of a receipt goes to the Accounting record of the same purchase */

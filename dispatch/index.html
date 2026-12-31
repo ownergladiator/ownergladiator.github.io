@@ -1053,27 +1053,27 @@ function checkLoad(q, ls, uc, tr) {
   o.same = { r: avgRate(same), c: same.length, b: b };
   o.from = q.from && st[q.from] && st[q.from].out.c ? st[q.from].out : null;
   o.exit = q.to && st[q.to] && st[q.to].out.c ? st[q.to].out : null;
-  o.net = g * (1 - uc.pct) - mi * uc.mi;
-  if (tr && tr.goal > 0) {
+  o.net = uc.n > 0 ? g * (1 - uc.pct) - mi * uc.mi : null;      /* no saved weeks yet: the costs are not known */
+  if (o.net != null && tr && tr.goal > 0) {
     var before = bonusState(tr.tiers, tr.goal, tr.net), after = bonusState(tr.tiers, tr.goal, tr.net + o.net);
     o.goal = { pct0: tr.net / tr.goal * 100, pct1: (tr.net + o.net) / tr.goal * 100, b0: before.amount, b1: after.amount, next: after.next, toNext: after.toNext };
   }
   return o;
 }
 
+/* the same dates are the same week: it counts once. An unchanged copy of a saved week is not shown; a changed one takes the place of the saved one (the same rule is in the Hub and in the bot) */
+function sameWeek(lv, w) {
+  return (!!lv.startDate && !!lv.endDate && wStart(w) === lv.startDate && wEnd(w) === lv.endDate) || (!!lv.weekFrom && !!lv.weekTo && w.weekFrom === lv.weekFrom && w.weekTo === lv.weekTo);
+}
 function isDupLive(lv, saved) {
-  return saved.some(function (w) {
-    var sameDates = wStart(w) === lv.startDate && wEnd(w) === lv.endDate;
-    var sameManual = lv.weekFrom && lv.weekTo && w.weekFrom === lv.weekFrom && w.weekTo === lv.weekTo;
-    return (sameDates || sameManual) && Math.abs(num(w.totalGross) - lv.totalGross) < 0.5 && Math.abs(num(w.totalMiles) - lv.totalMiles) < 0.5;
-  });
+  return saved.some(function (w) { return sameWeek(lv, w) && Math.abs(num(w.totalGross) - lv.totalGross) < 0.5 && Math.abs(num(w.totalMiles) - lv.totalMiles) < 0.5 && Math.abs(num(w.netProfit) - lv.netProfit) < 0.5; });
 }
 
 G.DGCalc = {
   num: num, isISO: isISO, iso: iso, parseISO: parseISO, today: today, addDays: addDays, daysBetween: daysBetween, mondayOf: mondayOf,
   calcDraft: calcDraft, week: week, agg: agg, MET: MET, CATS: CATS, catOf: catOf, cleanName: cleanName,
   normTiers: normTiers, bonusState: bonusState, payState: payState, buildTrips: buildTrips, pace: pace, extrasSum: extrasSum, tripNorm: tripNorm, tripKey: tripKey, weekSpan: weekSpan,
-  lanesOf: lanesOf, haulsOf: haulsOf, brokersOf: brokersOf, brokerName: brokerName, brokerStats: brokerStats, stOf: stOf, rated: rated, avgRate: avgRate, chain: chain, stateStats: stateStats, unitCosts: unitCosts, checkLoad: checkLoad, STATES: Object.keys(ST).sort(), isDupLive: isDupLive, wStart: wStart, wEnd: wEnd,
+  lanesOf: lanesOf, haulsOf: haulsOf, brokersOf: brokersOf, brokerName: brokerName, brokerStats: brokerStats, stOf: stOf, rated: rated, avgRate: avgRate, chain: chain, stateStats: stateStats, unitCosts: unitCosts, checkLoad: checkLoad, STATES: Object.keys(ST).sort(), isDupLive: isDupLive, sameWeek: sameWeek, wStart: wStart, wEnd: wEnd,
   GAP_DAYS: GAP_DAYS
 };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -1229,6 +1229,7 @@ var L = {
   'q.rate': ['за милю, с пустыми', 'per mile, empty included'], 'q.avg': ['Средняя ставка', 'Average rate'], 'q.need': ['Цена, чтобы выйти на среднюю', 'Price that matches the average'],
   'q.same': ['Грузы такой же длины ({b} mi)', 'Loads of the same length ({b} mi)'], 'q.fromR': ['Обычно из {s}', 'Usually out of {s}'], 'q.exitR': ['Выезд из {s}', 'Loads out of {s}'], 'q.noData': ['нет данных', 'no data'],
   'q.net': ['Останется чистыми', 'Adds to net'], 'q.goal': ['Цель рейса', 'Trip goal'], 'q.bonus': ['Бонус', 'Bonus'], 'q.toNext': ['До бонуса {a} останется', 'Left to the {a} bonus'],
+  'q.netN': ['Сколько останется чистыми, пока не посчитать: нет ни одной недели с грузами, по которой видно расходы.', 'Net cannot be counted yet: there is no week with loads to take the costs from.'],
   'q.netH': ['Чистыми — после комиссии, топлива и ТО по последним неделям. Недельные платежи (страховка, платёж за трак) не вычтены: они есть и без этого груза.', 'Net is after commission, fuel and maintenance based on recent weeks. Weekly payments (insurance, truck payment) are not deducted: they are due without this load too.'],
   'q.clear': ['Очистить', 'Clear'],
   'n.t': ['Что нового', 'What’s new'], 'n.all': ['Обновления', 'Updates'], 'n.ok': ['Понятно', 'Got it'], 'n.more': ['Все обновления', 'All updates'], 'n.v': ['Версия {v}', 'Version {v}'],
@@ -1561,6 +1562,7 @@ var RO = {
   "q.goal": "Ținta cursei",
   "q.bonus": "Bonus",
   "q.toNext": "Mai rămâne până la bonusul de {a}",
+  "q.netN": "Netul nu poate fi calculat încă: nu există nicio săptămână cu încărcături din care să se vadă cheltuielile.",
   "q.netH": "Net: după comision, combustibil și întreținere, pe baza ultimelor săptămâni. Plățile săptămânale (asigurarea, rata camionului) nu sunt scăzute: ele există și fără această încărcătură.",
   "q.clear": "Golește",
   "n.t": "Noutăți",
@@ -1951,11 +1953,12 @@ function setSync() {
 
 /* ---------------- derived model ---------------- */
 function derive() {
-  var ws = D.weeks.map(function (w) { return C.week(w); }), live = null;
+  var W = D.weeks, live = null;
   if (D.draft) {
     var lv = C.calcDraft(D.draft);
-    if (lv.hasContent && !C.isDupLive(lv, D.weeks)) live = C.week(lv, true);
+    if (lv.hasContent && !C.isDupLive(lv, W)) { live = C.week(lv, true); W = W.filter(function (w) { return !C.sameWeek(lv, w); }); }
   }
+  var ws = W.map(function (w) { return C.week(w); });
   var all = live ? ws.concat([live]) : ws;
   var trips = C.buildTrips(all, D.trips, C.today(), D.draft && D.draft.extras, D.draft);
   all.sort(function (a, b) { return a.end < b.end ? 1 : a.end > b.end ? -1 : (a.live ? -1 : 1); });
@@ -2389,13 +2392,13 @@ function checkOut() {
   var h = '<div class="card pad vd ' + o.verdict + '"><div class="vt">' + t('q.' + o.verdict) + (o.diff != null ? ' · ' + pctTxt(o.r, o.avg) : '') + '</div><div class="vb">' + rate(o.r) + '<small>' + t('q.rate') + '</small></div>' +
     '<div class="facts">' + (o.avg ? row(t('q.avg'), rate(o.avg)) + row(t('q.need'), money(o.need)) : '') + row(t('q.same', { b: bl }), dat(o.same)) +
     (S.chk.from ? row(t('q.fromR', { s: S.chk.from }), dat(o.from)) : '') + (S.chk.to ? row(t('q.exitR', { s: S.chk.to }), dat(o.exit)) : '') +
-    row(t('q.net'), '<span class="' + (o.net < 0 ? 'red' : '') + '" style="' + (o.net < 0 ? '' : 'color:inherit') + '">' + money(o.net) + '</span>');
+    row(t('q.net'), o.net == null ? '<small>' + t('q.noData') + '</small>' : '<span class="' + (o.net < 0 ? 'red' : '') + '" style="' + (o.net < 0 ? '' : 'color:inherit') + '">' + money(o.net) + '</span>');
   if (o.goal) {
     h += row(t('q.goal'), Math.floor(o.goal.pct0) + '% → ' + Math.floor(o.goal.pct1) + '%');
     if (tr.bonus.tiers.length) h += row(t('q.bonus'), o.goal.b1 !== o.goal.b0 ? money(o.goal.b0) + ' → <span class="grn">' + money(o.goal.b1) + '</span>' : money(o.goal.b1));
     if (o.goal.next) h += row(t('q.toNext', { a: money(o.goal.next.amount) }), money(o.goal.toNext));
   }
-  return h + '</div><div class="hint" style="margin-top:8px">' + t('q.netH') + '</div></div>';
+  return h + '</div><div class="hint" style="margin-top:8px">' + t(o.net == null ? 'q.netN' : 'q.netH') + '</div></div>';
 }
 function checkHtml() {
   var q = S.chk;

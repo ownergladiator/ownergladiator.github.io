@@ -427,7 +427,7 @@ const DEF={tab:'map',ice:true,check:true,approx:true,days:0,buf:3,dh:true,loadKe
 let S=Object.assign({},DEF);
 try{S=Object.assign({},DEF,JSON.parse(Store.get('ig_prefs')||'{}'));}catch(e){}
 const savePrefs=()=>Store.set('ig_prefs',JSON.stringify({tab:S.tab,ice:S.ice,check:S.check,approx:S.approx,days:S.days,buf:S.buf,dh:S.dh,loadKey:S.loadKey,custom:S.custom,mine:S.mine,st:S.st}));
-let USER=null,MARKS=[],PLACES=[],LOADS=[],HUB={ok:false,err:'',at:0},ROUTE=null,HITS=[],SEL=null,CANDS=[],NOPT=[],PICK=null,ME=null,marksAt=0,syncSt='ok',query='';
+let USER=null,MARKS=[],PLACES=[],LOADS=[],HUB={ok:false,err:'',at:0},ROUTE=null,HITS=[],SEL=null,CANDS=[],NOPT=[],PICK=null,ME=null,marksAt=0,marksOld=0,syncSt='ok',query='';
 
 /* ---------- cloud ---------- */
 const sb=(()=>{try{return window.supabase&&window.supabase.createClient?window.supabase.createClient(CFG.url,CFG.key):null;}catch(e){return null;}})();
@@ -439,11 +439,12 @@ const COLS='id,user_id,lat,lon,kind,approx_km,title,state,note,seen_at,source,sr
 async function loadMarks(){
   setSync('pend');
   try{
-    const r=await sb.from('ice_marks').select(COLS).order('seen_at',{ascending:false}).limit(5000);
-    if(r.error)throw r.error;
-    MARKS=r.data||[];marksAt=Date.now();Store.set(cacheKey(),JSON.stringify(MARKS));setSync('ok');
+    /* a thousand at a time: the server gives no more in one answer */
+    const all=[];for(let from=0;from<20000;from+=1000){const r=await sb.from('ice_marks').select(COLS).order('seen_at',{ascending:false}).order('id').range(from,from+999);if(r.error)throw r.error;all.push(...(r.data||[]));if(!r.data||r.data.length<1000)break;}
+    MARKS=all;marksAt=marksOld=Date.now();Store.set(cacheKey(),JSON.stringify(MARKS));Store.set(cacheKey()+'_at',String(marksAt));setSync('ok');
   }catch(e){
-    try{MARKS=JSON.parse(Store.get(cacheKey())||'[]');}catch(e2){MARKS=[];}
+    /* what is already on the screen is not older than the saved copy; marksOld 0: there is nothing to check the road with */
+    if(!marksAt){const c=Store.get(cacheKey());try{MARKS=JSON.parse(c||'[]');marksOld=c?(+Store.get(cacheKey()+'_at')||1):0;}catch(e2){MARKS=[];marksOld=0;}}
     setSync('off');
   }
   buildPlaces();
@@ -936,7 +937,10 @@ ${L.dh?`<label class="ck"><input type="checkbox" data-dh${S.dh?' checked':''}> �
     else if(ROUTE&&ROUTE.ok){
       const n=HITS.length,mi=ROUTE.km?Math.round(ROUTE.km/MI):0;
       if(ROUTE.est)h+=`<div class="res info" style="border-color:rgba(255,181,71,.45)"><b>Дорога не загрузилась</b> — сервис маршрутов не ответил, поэтому проверка идёт по прямой линии между точками и может пропустить отметки. <button class="btn sm" data-act="routeRetry" style="margin-top:6px">Попробовать ещё раз</button></div>`;
-      h+=`<div class="res ${n?'bad':ROUTE.est?'info':'ok'}"><div class="big">${n?'⚠ '+n+' '+plural(n,'отметка','отметки','отметок')+' на пути':ROUTE.est?'Рядом с прямой отметок нет':'✓ Отметок рядом нет'}</div><div class="note" style="margin-top:4px">${mi?'Маршрут '+mi+' mi по дорогам · ':''}в пределах ${S.buf} mi от дороги${S.days?' · за '+S.days+' дн.':''}${ROUTE.est?' · дорога не загрузилась, линия примерная':''}</div></div>`;
+      const off=syncSt==='off',none=off&&!marksOld,re='<button class="btn sm" data-act="refresh" style="margin-top:8px">Загрузить отметки ещё раз</button>';
+      if(none)h+=`<div class="res info" style="border-color:rgba(255,181,71,.6)"><div class="big">Отметки не загрузились</div><div class="note" style="margin-top:4px">Проверить дорогу сейчас нельзя: это не значит, что на ней чисто.</div>${re}</div>`;
+      else if(off)h+=`<div class="res info" style="border-color:rgba(255,181,71,.6)"><b>Нет связи.</b> Проверяю по сохранённой копии${marksOld>1?' от '+dTime(marksOld):''}. Новых отметок в ней может не быть. ${re}</div>`;
+      if(!none)h+=`<div class="res ${n?'bad':ROUTE.est||off?'info':'ok'}"><div class="big">${n?'⚠ '+n+' '+plural(n,'отметка','отметки','отметок')+' на пути':ROUTE.est?'Рядом с прямой отметок нет':off?'В копии отметок рядом нет':'✓ Отметок рядом нет'}</div><div class="note" style="margin-top:4px">${mi?'Маршрут '+mi+' mi по дорогам · ':''}в пределах ${S.buf} mi от дороги${S.days?' · за '+S.days+' дн.':''}${ROUTE.est?' · дорога не загрузилась, линия примерная':''}</div></div>`;
       if(n)h+=HITS.map(x=>plRow(x.v,`<b>${Math.round(x.along/MI)} mi</b>${x.d<0.3?'на дороге':(x.d/MI).toFixed(1)+' mi от дороги'}${x.leg==='dh'?' · порожняк':''}`)).join('');
       const way=[L.dh&&S.dh?L.dh:null,L.from,...(L.partials||[]),L.to].filter(Boolean);
       h+=`<div class="acts" style="justify-content:flex-start"><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/${way.map(g=>(+g.lat).toFixed(5)+','+(+g.lon).toFixed(5)).join('/')}">Маршрут в Google Maps ↗</a></div>`;
@@ -1143,7 +1147,7 @@ async function refreshAll(force){
 /* ---------- events ---------- */
 const ACT={
   menu:()=>openMenu(),pass:()=>openPass(),signOut:()=>signOut(),add:()=>openAdd(),
-  refresh:async()=>{toast('Обновляю…');await refreshAll(true);toast('Готово');},
+  refresh:async()=>{toast('Обновляю…');await refreshAll(true);toast(syncSt==='ok'?'Готово':'Отметки не обновились: нет связи');},
   reloadPage:b=>{if(b){b.classList.add('spin');b.disabled=true;}setTimeout(()=>location.reload(),60);},
   hubRefresh:async()=>{await fetchHub();renderLoad();buildRoute();},
   routeRetry:()=>{lastFit='';buildRoute();},
