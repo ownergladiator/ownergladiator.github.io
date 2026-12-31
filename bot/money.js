@@ -1,5 +1,6 @@
 // @ts-nocheck
 /* MoneyGladiator in the bot: "еда 25" is written at once, no questions and no AI; the answer says how much is left.
+   "еда 25 микки чейз" also says from which account; without it the account of the last purchase is taken, one tap changes it.
    A purchase for the truck goes to Accounting as well. The numbers are counted by the app's own file money/calc.js.
    syncMoney keeps the two apps together: statements, truck costs and trips go to MoneyGladiator, its truck purchases go to Accounting. */
 import '../money/calc.js';
@@ -14,6 +15,17 @@ export const mine = async (u) => u.uid === (await cfg('money_user'));
 export async function call(op, body = {}) {
   if (ctx().dry && !['state', 'sync'].includes(op)) { await ins('tg_out', { run: ctx().dry, method: 'money:' + op, payload: body }); return { id: 'dry-' + Math.random().toString(36).slice(2, 8), ok: true }; }
   const r = await fetch((await cfg('money_url')) || 'https://uakuquntjcnvqcnxsdtr.supabase.co/functions/v1/tgmoney', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-bot-secret': await cfg('money_secret') }, body: JSON.stringify({ op, ...body }) }); const j = await r.json().catch(() => null); if (!r.ok || !j) throw new Error('money ' + op + ' ' + r.status); return j;
+}
+const accs = (x) => x.D.accounts.filter((a) => !a.archived).sort((a, b) => (+a.sort || 0) - (+b.sort || 0)), accN = (x, id) => (id && M.find(x.D.accounts, id)) || null;
+/* what is on an account: "на счёте $274" or, for a card, "долг $960" */
+const onAcc = (a, v) => (a.kind === 'credit' && v < -0.004 ? `долг ${cash(-v)}` : `на счёте ${v < 0 ? '−' : ''}${cash(Math.abs(v))}`);
+/* a message written before the accounts came does not know its account */
+const known = (c, x) => c.data.rows.forEach((r) => { if (r.acc === undefined) { const s = [...x.D.spends, ...x.D.moves].find((y) => y.id === r.id); if (s) r.acc = s.acc || null; } });
+/* takes the account out of the words of every line; one named account covers the lines without one; else the last used one */
+function withAcc(x, L) {
+  if (!accs(x).length) return L; const pa = accs(x).find((a) => a.id === x.P.payAcc)?.id || null;
+  L.forEach((r) => { if (r.acc !== undefined) return; const s = M.splitAcc(r.note, x.D); r.note = s.note; if (s.acc) r.acc = s.acc; else if (s.many) r.many = s.many; });
+  const said = L.find((r) => r.acc), some = L.find((r) => r.many); L.forEach((r) => { if (r.acc !== undefined || r.many) return; if (said) r.acc = said.acc; else if (some) r.many = some.many; else r.acc = r.income ? pa || M.lastAcc(x.D) : M.lastAcc(x.D); }); L.forEach((r) => { if (r.many) r.acc = null; }); return L;
 }
 const load = async () => { const j = await call('state'); return { D: M.clean(j.d), P: j.prefs || {}, F: j.feed || {} }; };
 
@@ -30,27 +42,29 @@ export async function moneyView(u) {
   else {
     T.push(s.free < 0 ? `💵 <b>Не хватает ${cash(-s.free)}</b>` : `💵 <b>Можно тратить ${usd(Math.floor(s.free))}</b>`); if (s.next && s.perDay >= 1) T.push(`До ${dm(s.next.date)} это примерно ${usd(Math.floor(s.perDay))} в день`);
     T.push('', `Денег всего ${cash(s.cash)}`); if (s.aside) T.push(`Отложено на платежи ${cash(s.aside)}`); if (s.truck) T.push(`Запас на трак ${cash(s.truck)}`);
+    const bl = M.balances(x.D, x.P, x.F, td), AL = accs(x).filter((a) => Math.abs(bl[a.id]) > 0.004); if (AL.length) { T.push('', '<b>Счета</b>'); AL.forEach((a) => T.push(`• ${esc(a.name)}: ${a.kind === 'credit' && bl[a.id] < 0 ? 'долг ' + cash(-bl[a.id]) : cash(bl[a.id])}`)); if (Math.abs(bl['']) > 0.004) T.push(`• Счёт не выбран: ${cash(bl[''])}`); }
     const day = M.periodSum(x.D, x.P, x.F, td, td), m = M.periodSum(x.D, x.P, x.F, M.monthOf(td) + '-01', td); T.push('', `Сегодня потрачено ${cash(day.life + day.credit)}, за месяц ${cash(m.life + m.credit)}`); m.cats.slice(0, 4).forEach((c) => T.push(`• ${esc(c.name || 'Без категории')}: ${cash(c.v)}`));
     const due = s.items.filter((i) => !i.paid && (i.late || i.days <= 10)).slice(0, 6); if (due.length) { T.push('', '<b>Скоро платить</b>'); due.forEach((i) => T.push(`• ${esc(i.name)}: ${cash(i.need)}, ${i.late ? 'просрочено с ' : ''}${dm(i.due)}${i.left > 0.004 ? `, отложено ${cash(i.have)}` : ''}`)); }
     if (s.next) T.push('', `Следующие деньги ${dm(s.next.date)}${s.next.amount ? (s.next.known ? `: ${cash(s.next.amount)}` : `, обычно около ${usd(Math.round(s.next.amount))}`) : ''}`);
   }
-  T.push('', 'Трату просто напиши: «еда 25»'); return { text: T.join('\n'), extra: { reply_markup: { inline_keyboard: [[{ text: 'Открыть MoneyGladiator', url: APP }]] } } };
+  const ex = accs(x)[0]; T.push('', `Трату просто напиши: «еда 25»${ex ? ` или сразу со счётом: «еда 25 ${esc(ex.name.toLowerCase())}»` : ''}`); return { text: T.join('\n'), extra: { reply_markup: { inline_keyboard: [[{ text: 'Открыть MoneyGladiator', url: APP }]] } } };
 }
 /* the same for the assistant */
 export async function moneyFacts(u, a = {}) {
   const x = await load(), td = today(u), s = M.state(x.D, x.P, x.F, td), from = M.isISO(a.from) ? a.from : M.monthOf(td) + '-01', to = M.isISO(a.to) ? a.to : td, p = M.periodSum(x.D, x.P, x.F, from, to);
   const L = x.D.spends.filter((y) => y.date >= p.from && y.date <= to && (!a.query || String(a.query).toLowerCase().split('|').some((w) => (y.note + ' ' + y.cat).toLowerCase().includes(w.trim())))).sort((q, w) => (q.date < w.date ? 1 : -1));
-  return { counting_starts: s.start, not_started_yet: s.before, can_spend_now: s.free, per_day_until_next_pay: s.perDay, next_pay: s.next, cash_total: s.cash, put_aside_for_bills: s.aside, truck_reserve: s.truck, period: { from: p.from, to }, personal_spent: M.r2(p.life + p.credit), by_category: p.cats, bills_unpaid: s.items.filter((i) => !i.paid && i.days <= 31).map((i) => ({ name: i.name, amount: i.need, due: i.due, put_aside: i.have })), purchases_found: L.length, purchases_sum: M.r2(L.reduce((t, y) => t + +y.amount, 0)), purchases: L.slice(0, 25).map((y) => ({ date: y.date, amount: +y.amount, category: y.truck ? 'трак' : y.cat, note: y.note || '' })) };
+  const bl = M.balances(x.D, x.P, x.F, td), nm = (id) => accN(x, id)?.name || '';
+  return { accounts: accs(x).map((c) => ({ name: c.name, kind: c.kind, balance: bl[c.id] })), counting_starts: s.start, not_started_yet: s.before, can_spend_now: s.free, per_day_until_next_pay: s.perDay, next_pay: s.next, cash_total: s.cash, put_aside_for_bills: s.aside, truck_reserve: s.truck, period: { from: p.from, to }, personal_spent: M.r2(p.life + p.credit), by_category: p.cats, bills_unpaid: s.items.filter((i) => !i.paid && i.days <= 31).map((i) => ({ name: i.name, amount: i.need, due: i.due, put_aside: i.have, from_account: nm(i.bill.acc) })), purchases_found: L.length, purchases_sum: M.r2(L.reduce((t, y) => t + +y.amount, 0)), purchases: L.slice(0, 25).map((y) => ({ date: y.date, amount: +y.amount, category: y.truck ? 'трак' : y.cat, note: y.note || '', account: nm(y.acc) })) };
 }
 
 /* ---------- writing ---------- */
 const other = (L) => L.find((c) => M.norm(c) === 'другое') || L[L.length - 1] || 'Другое';
-const rowOf = (r) => ({ date: r.date, amount: r.amount, cat: r.truck ? '' : r.cat, note: r.note || null, truck: !!r.truck });
+const rowOf = (r) => ({ date: r.date, amount: r.amount, cat: r.truck ? '' : r.cat, note: r.note || null, truck: !!r.truck, ...(r.acc !== undefined ? { acc: r.acc || null } : {}) });
 /* rows: [{ amount, note, date, income, cat?, truck?, sure? }] */
 export async function record(u, rows, o = {}) {
-  const x = o.x || (await load()), L = M.cats(x.D, x.P), td = today(u), out = [];
+  const x = o.x || (await load()), L = M.cats(x.D, x.P), td = today(u), out = []; withAcc(x, rows);
   for (const r of rows) {
-    if (r.income) { const j = await call('add', { kind: 'income', row: { date: r.date, amount: r.amount, note: r.note || null } }); out.push({ ...r, id: j.id }); x.D.moves.push({ id: j.id, kind: 'income', date: r.date, amount: r.amount }); continue; }
+    if (r.income) { const j = await call('add', { kind: 'income', row: { date: r.date, amount: r.amount, note: r.note || null, acc: r.acc || null } }); out.push({ ...r, id: j.id }); x.D.moves.push({ id: j.id, kind: 'income', date: r.date, amount: r.amount, acc: r.acc || null }); continue; }
     const g = r.cat || r.truck ? { cat: r.cat || null, truck: !!r.truck, sure: r.sure !== false } : M.guess(r.note, x.D, x.P), y = { ...r, truck: g.truck, cat: g.truck ? '' : g.cat || other(L), sure: g.sure };
     const j = await call('add', { row: rowOf(y) }); y.id = j.id; out.push(y); x.D.spends.push({ id: j.id, ...rowOf(y), created_at: new Date().toISOString() });
   }
@@ -61,46 +75,60 @@ export async function record(u, rows, o = {}) {
   return { rows: out, left: leftLine(x, td).replace(/<[^>]+>/g, '') };
 }
 function view(c, x, td, pick) {
-  const R = c.data.rows, r = R[0], id = c.id, name = (y) => (y.income ? 'Доход' : y.truck ? 'Трак' : y.cat), day = (y) => (y.date !== td ? ', ' + dm(y.date) : ''), ask = R.length === 1 && !r.income && !r.truck && r.sure === false;
+  const R = c.data.rows, r = R[0], id = c.id, name = (y) => (y.income ? 'Доход' : y.truck ? 'Трак' : y.cat), day = (y) => (y.date !== td ? ', ' + dm(y.date) : ''), AL = accs(x), ac = accN(x, r.acc), one1 = R.every((y) => (y.acc || '') === (r.acc || '')), ask = R.length === 1 && !r.income && !r.truck && r.sure === false;
   const same = (y) => !y.note || M.norm(y.note) === M.norm(name(y)), T = R.length > 1 ? [`✅ <b>Записал ${pl(R.length, 'запись', 'записи', 'записей')} на ${cash(R.reduce((s, y) => s + (y.income ? 0 : y.amount), 0))}</b>`, ...R.map((y) => `• ${esc(y.note || name(y))}: ${y.income ? '+' : ''}${cash(y.amount)} · ${esc(name(y))}${day(y)}`)] : [`✅ <b>${r.income ? '+' : ''}${cash(r.amount)}</b> · ${esc(name(r))}${same(r) ? '' : ' · ' + esc(r.note)}${day(r)}`];
-  if (R.some((y) => y.truck)) T.push('Рабочее, поэтому записал и в Accounting'); T.push(leftLine(x, td)); if (ask) T.push('', r.note ? 'Какая это категория? В следующий раз угадаю сам.' : 'Что это было?');
-  const kb = []; if (R.length === 1 && !r.income && (ask || pick)) M.cats(x.D, x.P).slice(0, 12).forEach((n, i) => { const b = B(n.slice(0, 28), `M:k${i}:${id}`); if (i % 3) kb[kb.length - 1].push(b); else kb.push([b]); });
-  if (R.length === 1 && !r.income) kb.push([...(ask || pick ? [] : [B('📂 Категория', 'M:cat:' + id)]), r.truck ? B('🏠 Это личное', 'M:pe:' + id) : B('🚛 Это трак', 'M:tr:' + id), B('↩️ Отменить', 'undo:' + id)]); else kb.push([B('↩️ Отменить', 'undo:' + id)]);
+  const askA = AL.length > 0 && !ask && R.some((y) => !y.acc), s0 = M.startOf(x.P);
+  if (ac && one1) T.push(`💳 ${esc(ac.name)}${td >= s0 ? `, ${onAcc(ac, M.balances(x.D, x.P, x.F, td)[ac.id])}` : ''}`); else if (!askA && AL.length && !one1) T.push('💳 ' + [...new Set(R.map((y) => accN(x, y.acc)?.name).filter(Boolean))].map(esc).join(', '));
+  if (R.some((y) => y.truck)) T.push('Рабочее, поэтому записал и в Accounting'); T.push(leftLine(x, td)); if (ask) T.push('', r.note ? 'Какая это категория? В следующий раз угадаю сам.' : 'Что это было?'); else if (askA) T.push('', r.income ? 'На какой счёт?' : 'С какого счёта?');
+  const kb = [], pa = askA || pick === 'acc', PL = pa ? AL.filter((a) => pick === 'acc' || !r.many || r.many.includes(a.id)) : []; PL.forEach((a, i) => { const b = B((a.id === r.acc && one1 ? '✓ ' : '') + a.name.slice(0, 28), `M:a-${a.id.slice(0, 8)}:${id}`); if (i % 2) kb[kb.length - 1].push(b); else kb.push([b]); });
+  if (R.length === 1 && !r.income && (ask || pick === 'cat')) M.cats(x.D, x.P).slice(0, 12).forEach((n, i) => { const b = B(n.slice(0, 28), `M:k${i}:${id}`); if (i % 3) kb[kb.length - 1].push(b); else kb.push([b]); });
+  const bA = AL.length > 1 && !pa ? [B('💳 Счёт', 'M:acc:' + id)] : [];
+  if (R.length === 1 && !r.income) { const top = [...(ask || pick === 'cat' ? [] : [B('📂 Категория', 'M:cat:' + id)]), ...(ask ? [] : bA)]; if (top.length > 1) kb.push(top); kb.push([...(top.length === 1 ? top : []), r.truck ? B('🏠 Это личное', 'M:pe:' + id) : B('🚛 Это трак', 'M:tr:' + id), B('↩️ Отменить', 'undo:' + id)]); } else kb.push([...bA, B('↩️ Отменить', 'undo:' + id)]);
   return { text: T.join('\n'), kb };
 }
 /* the buttons under a written purchase */
 export async function spendAct(u, data, msg, pop) {
   const [, a, id] = data.split(':'); if (!/^[0-9a-f-]{36}$/.test(id || '')) return pop(''); const c = await one('tg_cards', { id, tg_id: u.tg, kind: 'spend' }); if (!c || c.status !== 'done') return pop('Запись уже отменена');
-  const x = await load(), r = c.data.rows[0], m = a.match(/^k(\d+)$/), was = !!r.truck; if (a === 'cat') { await pop(''); const v = view(c, x, today(u), true); return editMsg(u.chat, msg, v.text, v.kb); }
+  const x = await load(), r = c.data.rows[0], m = a.match(/^k(\d+)$/), was = !!r.truck; if (a === 'cat') { await pop(''); const v = view(c, x, today(u), 'cat'); return editMsg(u.chat, msg, v.text, v.kb); }
+  if (a === 'acc') { await pop(''); const v = view(c, x, today(u), 'acc'); return editMsg(u.chat, msg, v.text, v.kb); }
+  if (/^a-[0-9a-f]{8}$/.test(a)) { const y = accs(x).find((q) => q.id.startsWith(a.slice(2))); if (!y) return pop('Этого счёта уже нет, открой список ещё раз'); await pop(y.name); return await setAcc(u, c, x, y.id, msg); }
+  if (r.income) return pop('');
   if (m) { const n = M.cats(x.D, x.P)[+m[1]]; if (!n) return pop('Список изменился, открой ещё раз'); r.cat = n; r.truck = false; } else if (a === 'tr') { r.truck = true; r.cat = ''; } else if (a === 'pe') { r.truck = false; const g = M.guess(r.note, { ...x.D, spends: x.D.spends.filter((y) => !y.truck) }, x.P); r.cat = (!g.truck && g.cat) || other(M.cats(x.D, x.P)); r.sure = !!g.cat && !g.truck; } else return pop('');
   if (a !== 'pe') r.sure = true; await pop('Готово'); return await change(u, c, x, was, msg);
+}
+/* the account of everything that was written with this message */
+async function setAcc(u, c, x, acc, msg) {
+  for (const r of c.data.rows) { r.acc = acc; delete r.many; if (r.income) { await call('set', { id: r.id, kind: 'income', row: { acc } }); const m = x.D.moves.find((y) => y.id === r.id); if (m) m.acc = acc; } else { await call('set', { id: r.id, row: rowOf(r) }); const s = x.D.spends.find((y) => y.id === r.id); if (s) s.acc = acc; } }
+  await upd('tg_cards', { id: c.id }, { data: c.data }); const v = view(c, x, today(u)); return editMsg(u.chat, msg, v.text, v.kb);
 }
 async function change(u, c, x, was, msg) {
   const r = c.data.rows[0]; await call('set', { id: r.id, row: rowOf(r) }); const s = x.D.spends.find((y) => y.id === r.id); if (s) Object.assign(s, rowOf(r)); else if (ctx().dry) x.D.spends.push({ id: r.id, ...rowOf(r) }); await upd('tg_cards', { id: c.id }, { data: c.data });
   if (was || r.truck) { await syncMoney(u).catch((e) => console.error('money sync', e?.message)); if (r.truck && c.file) await receipt(u, c, r).catch((e) => console.error('receipt', e?.message)); }
   const v = view(c, x, today(u)); return editMsg(u.chat, msg, v.text, v.kb);
 }
-/* an answer to a written purchase corrects it: "35", "вчера", "продукты" */
+/* an answer to a written purchase corrects it: "35", "вчера", "продукты", "микки чейз" */
 export async function spendFix(u, m, t) {
-  const rep = m.reply_to_message?.message_id; if (!rep) return false; const c = await one('tg_cards', { tg_id: u.tg, msg_id: rep, kind: 'spend', status: 'done' }); if (!c || c.data.rows.length !== 1 || c.data.rows[0].income) return false;
-  const x = await load(), r = c.data.rows[0], was = !!r.truck, td = today(u), n = t.trim().match(/^\$?\s*(\d+(?:[.,]\d{1,2})?)\s*(?:\$|бакс\S*|долл\S*)?$/i), cat = M.cats(x.D, x.P).find((y) => M.norm(y) === M.norm(t)), day = { вчера: -1, позавчера: -2, сегодня: 0 }[M.norm(t)];
-  if (n) r.amount = M.r2(n[1].replace(',', '.')); else if (cat) { r.cat = cat; r.truck = false; r.sure = true; } else if (day !== undefined) r.date = M.addDays(td, day); else { const p = M.parseSpend(t, r.date); if (!p || p.income) return false; r.amount = p.amount; if (p.note) { r.note = p.note; const g = M.guess(p.note, x.D, x.P); if (g.sure) { r.truck = g.truck; r.cat = g.truck ? '' : g.cat; r.sure = true; } } }
+  const rep = m.reply_to_message?.message_id; if (!rep) return false; const c = await one('tg_cards', { tg_id: u.tg, msg_id: rep, kind: 'spend', status: 'done' }); if (!c) return false; const x = await load(); known(c, x); const sp = M.splitAcc(t, x.D);
+  if (sp.acc && !sp.note) { await setAcc(u, c, x, sp.acc, rep); await say(u.chat, '✏️ Поправил'); return true; } if (c.data.rows.length !== 1 || c.data.rows[0].income) return false;
+  const r = c.data.rows[0], was = !!r.truck, td = today(u), n = t.trim().match(/^\$?\s*(\d+(?:[.,]\d{1,2})?)\s*(?:\$|бакс\S*|долл\S*)?$/i), cat = M.cats(x.D, x.P).find((y) => M.norm(y) === M.norm(t)), day = { вчера: -1, позавчера: -2, сегодня: 0 }[M.norm(t)];
+  if (n) r.amount = M.r2(n[1].replace(',', '.')); else if (cat) { r.cat = cat; r.truck = false; r.sure = true; } else if (day !== undefined) r.date = M.addDays(td, day); else { const p = M.parseSpend(t, r.date); if (!p || p.income) return false; r.amount = p.amount; const q = M.splitAcc(p.note, x.D); p.note = q.note; if (q.acc) { r.acc = q.acc; delete r.many; } if (p.note) { r.note = p.note; const g = M.guess(p.note, x.D, x.P); if (g.sure) { r.truck = g.truck; r.cat = g.truck ? '' : g.cat; r.sure = true; } } }
   if (!(r.amount > 0)) return false; await change(u, c, x, was, rep); await say(u.chat, '✏️ Поправил'); return true;
 }
 export async function spendUndo(u, n) { for (const id of n.ids || [n.id]) await call('del', { id }); await syncMoney(u).catch((e) => console.error('money sync', e?.message)); }
 
 /* a message that is just a purchase: true when it was written here */
 export async function quick(u, t, asked) {
-  if (!t || !(await mine(u))) return false; const L = M.parseSpends(t, today(u)); if (!L) return false; const bare = L.length === 1 && !L[0].note, x = await load();
+  if (!t || !(await mine(u))) return false; const L = M.parseSpends(t, today(u)); if (!L) return false; const x = await load(); withAcc(x, L); const bare = L.length === 1 && !L[0].note;
   /* no dollar sign and an unknown word, or the bot has just asked something: let the assistant think */
   const clear = /[$＄]|бакс|долл|\busd\b|bucks/i.test(t); if (!clear && (asked ? !L.every((r) => r.note && M.guess(r.note, x.D, x.P).sure) : L.some((r) => !r.income && r.note && !M.guess(r.note, x.D, x.P).sure))) return false;
   if (bare && asked) return false; await record(u, L, { x }); return true;
 }
+const accSaid = (t, x) => { const s = t ? M.splitAcc(String(t), x.D) : {}; return s.acc ? { acc: s.acc } : s.many ? { many: s.many, acc: null } : {}; };
 /* a purchase the assistant or a receipt photo brought: the category is picked by the known words, else by AI */
 export async function fromReceipt(u, e, o = {}) {
   const x = await load(), L = M.cats(x.D, x.P); let g = M.guess(e.title, x.D, x.P); if (g.truck) g = { cat: null, sure: false }; if (!g.cat) for (const w of [e.what, e.merchant]) { const y = M.guess(w, x.D, x.P); if (y.cat) { g = y; break; } }
   if (!g.cat) try { await aiTake(u.uid, 'tgchat', 200); const j = await claude({ model: M_READ, max_tokens: 1200, tools: [{ name: 'pick', description: 'Pick the spending category that fits the purchase best.', input_schema: { type: 'object', required: ['category'], properties: { category: { type: 'string', enum: L } } } }], tool_choice: { type: 'tool', name: 'pick' }, messages: [{ role: 'user', content: `Purchase: ${e.title}, $${e.amount}. ${u.settings.moneyHint || ''}` }] }); const k = j.content.find((y) => y.type === 'tool_use')?.input?.category; if (L.includes(k)) g = { cat: k, sure: true }; } catch { /* he picks it himself */ }
-  return await record(u, [{ amount: M.r2(e.amount), note: String(e.title || '').slice(0, 80), date: M.isISO(e.date) ? e.date : today(u), cat: g.cat || other(L), sure: !!g.cat }], { ...o, x });
+  return await record(u, [{ amount: M.r2(e.amount), note: String(e.title || '').slice(0, 80), date: M.isISO(e.date) ? e.date : today(u), cat: g.cat || other(L), sure: !!g.cat, ...accSaid(e.account, x) }], { ...o, x });
 }
 
 /* ---------- the bridge between MoneyGladiator and Accounting ---------- */

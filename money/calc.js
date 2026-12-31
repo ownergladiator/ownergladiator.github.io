@@ -185,7 +185,7 @@ function state(D, P, F, tdIn) {
 }
 function clean(D) { D = D || {}; return { accounts: D.accounts || [], bills: D.bills || [], pays: D.pays || [], spends: D.spends || [], moves: D.moves || [], splits: D.splits || [] }; }
 
-/* ---------- accounts (only if he keeps them) ---------- */
+/* ---------- accounts ---------- */
 function balances(D, P, F, tdIn) {
   D = clean(D); P = P || {}; var st = startOf(P), td = max(tdIn, st), b = { '': 0 }; D.accounts.forEach(function (a) { b[a.id] = 0; });
   function add(acc, v) { var k = acc && b[acc] != null ? acc : ''; b[k] += v; }
@@ -193,13 +193,43 @@ function balances(D, P, F, tdIn) {
   payouts(D, P, F).forEach(function (p) { if (!on(p.date)) return; var m = p.kind === 'income' ? find(D.moves, p.key.slice(3)) : null; add(m ? m.acc : P.payAcc, p.amount); });
   D.moves.forEach(function (m) { if (!on(m.date)) return; var a = num(m.amount); if (m.kind === 'income' && !m.pay) add(m.acc, a); else if (m.kind === 'adjust') add(m.acc, a); else if (m.kind === 'transfer') { add(m.acc, -a); add(m.to_acc, a); } });
   var I = instances(D, P, F, td);
-  I.forEach(function (x) { if (!x.pay || !on(x.pay.date)) return; add(x.pay.auto ? P.payAcc : x.pay.acc, -num(x.pay.amount)); if (x.bill.card && b[x.bill.card] != null) add(x.bill.card, num(x.pay.amount)); });
+  I.forEach(function (x) { if (!x.pay || !on(x.pay.date)) return; add(x.pay.auto ? x.bill.acc || P.payAcc : x.pay.acc, -num(x.pay.amount)); if (x.bill.card && b[x.bill.card] != null) add(x.bill.card, num(x.pay.amount)); });
   truckCosts(D, P, F).forEach(function (c) { if (!c.off && !I.used[c.id] && on(c.date)) { var s = c.mg ? find(D.spends, c.mg) : null; add(c.src === 'my' ? c.acc : s ? s.acc : P.payAcc, -c.amount); } });
   D.spends.forEach(function (s) { if (!s.truck && on(s.date)) add(s.acc, -num(s.amount)); });
   Object.keys(b).forEach(function (k) { b[k] = r2(b[k]); });
   return b;
 }
 function find(a, id) { for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
+function open(D) { return (D.accounts || []).filter(function (a) { return !a.archived; }); }
+/* the account of the newest purchase: the next one is most likely from there too */
+function lastAcc(D) {
+  var A = open(D), best = null; if (A.length === 1) return A[0].id;
+  (D.spends || []).forEach(function (s) { if (s.acc && find(A, s.acc) && (!best || String(s.created_at || '') >= String(best.created_at || ''))) best = s; }); return best ? best.acc : null;
+}
+/* unpaid bills of every account for the next month: { id: { sum, by, n } }, each bill once */
+function needs(s, ahead) {
+  var o = {}, seen = {}; s.items.forEach(function (i) { var a = i.bill.acc; if (!a || i.paid || seen[i.bill.id] || i.days > (ahead || 31)) return; seen[i.bill.id] = 1; o[a] = o[a] || { sum: 0, by: i.due, n: 0 }; o[a].sum = r2(o[a].sum + i.need); o[a].n++; if (i.due > o[a].by) o[a].by = i.due; }); return o;
+}
+/* an account said in a line, in Russian or in English: "еда микки чейз" -> { note: 'еда', acc: id }; several fit -> { note, many: [ids] } */
+var TR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'j', з: 'z', и: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'u', я: 'a' };
+var BANK = [['chas', /^(chase|ч[еэ][ий]?[зс])/], ['bof', /^(bofa|boa$|боф|боа$)/], ['kredit', /^(credit|кредит)/], ['vels', /^(wells|вел+с)/], ['siti', /^(citi$|сити$)/], ['kash', /^(cash$|кеш|кэш|налич|нал$|налом$)/]];
+function stem(w) {
+  w = norm(w).replace(/^([а-я]{3,})ин(а|ой|ы|у|ую|ом)?$/, '$1'); for (var i = 0; i < BANK.length; i++) if (BANK[i][1].test(w)) return BANK[i][0];
+  return w.split('').map(function (c) { return TR[c] == null ? c : TR[c]; }).join('').replace(/c(?!h)/g, 'k').replace(/y/g, 'i').replace(/w/g, 'v').replace(/(.)\1+/g, '$1').replace(/[aeiou]+$/, '');
+}
+function splitAcc(text, D) {
+  var A = open(D).map(function (a) { return { id: a.id, t: a.name.split(/[^a-zа-яё0-9]+/i).filter(Boolean).map(stem) }; }), W = String(text || '').split(/\s+/).filter(Boolean), none = { note: String(text || ''), acc: null, many: null }; if (!A.length || !W.length) return none;
+  var K = W.map(function (w) { var k = stem(w.replace(/[^a-zа-яё0-9]/gi, '')); return k.length > 1 && A.some(function (a) { return a.t.indexOf(k) >= 0; }) ? k : /^(с|со|из|карта|карты|карту|картой|счет|счёт|счета|счёта|from|card)$/i.test(w) ? '-' : null; });
+  function fit(k) {
+    k = k.filter(function (x) { return x !== '-'; }); if (!k.length) return null; var L = A.filter(function (a) { return k.every(function (x) { return a.t.indexOf(x) >= 0; }); }), m = Infinity; L.forEach(function (a) { m = min(m, a.t.length); });
+    if (k.length > 1) L = L.filter(function (a) { return a.t.length === m; }); return { L: L, n: k.length, bank: k.every(function (x) { return BANK.some(function (b) { return b[0] === x; }); }) };
+  }
+  var i = W.length; while (i > 0 && K[i - 1]) i--; var f = i < W.length ? fit(K.slice(i)) : null, rest = W.slice(0, i);
+  if (!f || !f.L.length) { for (i = 0; i < W.length && K[i];) i++; f = i ? fit(K.slice(0, i)) : null; rest = W.slice(i); if (!f || f.n < 2) return none; }
+  if (f.L.length === 1) return { note: rest.join(' '), acc: f.L[0].id, many: null };
+  /* only a person's name fits several accounts: it may be a present for her, not a card */
+  return f.L.length && f.bank ? { note: rest.join(' '), acc: null, many: f.L.map(function (a) { return a.id; }) } : none;
+}
 
 /* ---------- totals of a period: a trip or a month ---------- */
 function periodSum(D, P, F, from, to, byWork) {
@@ -287,5 +317,5 @@ function parseSpends(text, td) {
 
 G.MG2 = { START: START, CATS: CATS, num: num, r2: r2, norm: norm, iso: iso, parse: parse, today: today, isISO: isISO, addDays: addDays, days: days, monthOf: monthOf, addMonth: addMonth, monthEnd: monthEnd, dow: dow, startOf: startOf,
   payday: payday, statements: statements, usual: usual, truckCosts: truckCosts, truckWeek: truckWeek, truckShare: truckShare, trips: trips, expected: expected, payouts: payouts, dueIn: dueIn, instances: instances, state: state, balances: balances,
-  periodSum: periodSum, tripPeriods: tripPeriods, months: months, cats: cats, guess: guess, parseSpend: parseSpend, parseSpends: parseSpends, find: find, clean: clean };
+  periodSum: periodSum, tripPeriods: tripPeriods, months: months, cats: cats, guess: guess, parseSpend: parseSpend, parseSpends: parseSpends, find: find, clean: clean, lastAcc: lastAcc, needs: needs, splitAcc: splitAcc };
 })(typeof window !== 'undefined' ? window : globalThis);
